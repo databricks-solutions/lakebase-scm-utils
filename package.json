@@ -121,7 +121,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@databricks/lakebase": "^0.4.0",
+    "@databricks/lakebase": "^0.7.1",
     "adm-zip": "^0.6.1",
     "find-java-home": "^2.0.0",
     "octokit": "^4.0.0",
