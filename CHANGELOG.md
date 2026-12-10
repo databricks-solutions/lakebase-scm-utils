@@ -2,6 +2,13 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.20 - 2026-12-10
+
+- **`dist/` is no longer committed to git.** It is built at publish and shipped in the npm tarball (the release artifact). Consumers resolve a version-tag pin from the registry; dev points `LAKEBASE_SCM_UTILS_DIR` at a built checkout. No consumer-facing behavior change.
+- **Consort traffic is tagged in the Databricks SDK user-agent.** `buildInvocation` (the single door for every `databricks` CLI spawn) sets `DATABRICKS_SDK_UPSTREAM=consort` (and `_VERSION` from `LAKEBASE_KIT_REF` when present), which the SDK appends to the User-Agent header, so Consort usage is visible in `http_user_agent`. Additive; respects an explicit upstream already set in the environment.
+- **Labs-readiness tooling.** Biome lint (lint-only) + a lint CI step; a vitest coverage config with a Codecov upload basis; `.github/dependabot.yml`, a CodeQL workflow, and a gitleaks deep-history secret-scan workflow (`.gitleaks.toml` allowlists the synthetic redaction-test fixtures and the built-artifact history); a generated `THIRD-PARTY-NOTICES.md`; and OSS meta (CONTRIBUTING / SECURITY / CODE_OF_CONDUCT / issue + PR templates).
+- **Pure-helper regression tests** for the TTL-clamp and tier-classification branch utilities.
+
 ## 0.3.19 - 2026-11-23
 
 - **deps: drop the unused `@databricks/appkit` dependency; `tar` ^7.5.23, `adm-zip` ^0.6.1.** No source, template, script, or test imports `@databricks/appkit`. It is only named in skill docs, as something a consumer app adds itself. It still pulled ~40 advisories (OpenTelemetry, express, grpc-js, protobufjs, ...) into every consumer's audit and ran its postinstall on each runtime-kit warm. `tar` and `adm-zip` move to their first patched releases (tar crash on PAX numeric path; adm-zip crafted-ZIP 4 GB allocation). Production `npm audit`: 47 → 0. `dist/` is byte-identical (tar and adm-zip are external in both builds).
