@@ -10,9 +10,9 @@ import { copyDirSubstituted } from "../util/copy-dir-substituted.js";
 import { findTemplatesDir } from "./templates-dir.js";
 import {
   deploySpringStarter,
-  SpringJvmLanguage,
-  SpringInitializrClient,
-  ScaffoldReportFn,
+  type SpringJvmLanguage,
+  type SpringInitializrClient,
+  type ScaffoldReportFn,
 } from "./spring-initializr.js";
 
 export type ProjectLanguage = "java" | "kotlin" | "python" | "nodejs" | "dotnet";
