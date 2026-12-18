@@ -2,6 +2,17 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.21 - 2026-12-18
+
+- **Parent sync for rebase-and-revise (`parent-sync.ts`).** A feature branch whose parent tier moved on is squash-rebased onto `origin/<parent>` with a backup ref (`refs/consort/pre-integrate/<branch>`). Kit-owned files resolve by rule (union for `.consort/correspondence.jsonl` and `.consort/design/ia.md`, ours for `.consort/deploy/local.pid` and `serve-registry.json`), and the feature's alembic migrations are re-pointed onto the parent's head (`rectifyMigrationChain`, with a merge-heads fallback). `scm-prepare-pr` syncs with the parent before the push (error code `parent-conflict`) and pushes with `--force-with-lease`; `scm-wait-ci` runs one parent sync on a conflicting PR before reporting `pr-conflicting`.
+- **Half-done promotions are visible and resumable.** `promotionSchemaPending` names a promotion whose git merge landed but whose parent-tier schema never confirmed; `lakebase-scm-merge --resume-migrate` applies the parent's migrations and records `migrate_completed_at`, and claiming a new feature refuses until it completes.
+- **Feature-scoped verify.** `run-tests.sh` honors `SFTDD_SCOPE_FILES` to run only the listed Python / Vitest / Playwright test files.
+- **Faster per-test table snapshots.** The Python `conftest.py` caches the owner index per session and snapshots all tables in one query (refreshed on a `@migration` test or an error).
+- **Workflow refresh at PR open.** `commitDriftedWorkflowRefresh` is the one drifted-workflow refresh both `scm-prepare-pr` and the promote merge use, so a PR's CI runs the current workflows.
+- **Unpublished substrate ref warning.** `createProject` warns when the `.lakebase/scm-utils-ref` it writes is not a published tag, since CI could not install it.
+- **Park/abandon ignore runtime churn.** The dirty-tree guard counts only tracked, non-runtime changes (same `RUNTIME_ARTIFACT_IGNORE` set as prepare-pr).
+- **Scaffold templates.** Real-backend Vitest component tests get 20s test / 30s hook timeouts; the npm-proxy probe in the CI workflows uses a ranged GET; `.gitignore` ignores `.consort/deploy/local.pid` and `.consort/deploy/serve-registry.json`; post-checkout, install-hook, flyway-migrate, `consort_capture.py` and `database.py` fixes.
+
 ## 0.3.20 - 2026-12-10
 
 - **`dist/` is no longer committed to git.** It is built at publish and shipped in the npm tarball (the release artifact). Consumers resolve a version-tag pin from the registry; dev points `LAKEBASE_SCM_UTILS_DIR` at a built checkout. No consumer-facing behavior change.

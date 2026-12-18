@@ -7,6 +7,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { execFileSync } from "node:child_process";
 import { writeEnvFile } from "./env-file.js";
 import { verifyProject, verifyHooks, verifyWorkflows } from "./project-verify.js";
 import { createRepo, getRepoFullName, getCurrentUser, deleteRepo } from "../github/repo.js";
@@ -580,6 +581,16 @@ export async function createProject(
       } catch (err) {
         warnings.push(`Substrate ref pin failed (advisory): ${err instanceof Error ? err.message : String(err)}.`);
       }
+      // CI installs the substrate FROM this ref, so an UNPUBLISHED version (a scaffold run from a
+      // local dev checkout, whose package.json carries the next, unreleased version) makes every
+      // PR's CI fail at its first substrate step. Say so now, not at the first PR.
+      if (substrateRefPublished(scmRef) === false) {
+        warnings.push(
+          `Substrate ref ${scmRef} (written to .lakebase/scm-utils-ref) is not a published lakebase-scm-utils tag, ` +
+            `so this project's CI cannot install the substrate and every PR fails at its first substrate step. ` +
+            `Publish ${scmRef}, or re-scaffold with LAKEBASE_SCM_UTILS_REF=<a published tag> (or edit .lakebase/scm-utils-ref and commit).`,
+        );
+      }
     }
   }
 
@@ -786,3 +797,24 @@ export async function createProject(
 
 // Re-exports for callers that only need ported leaves.
 export { writeEnvFile, verifyHooks, verifyWorkflows, verifyProject };
+
+/** The substrate repo CI installs from (`github:databricks-solutions/lakebase-scm-utils#<ref>`). */
+const SUBSTRATE_REPO_URL = "https://github.com/databricks-solutions/lakebase-scm-utils.git";
+
+/**
+ * Whether a VERSION-TAG substrate ref (`vX.Y.Z`) is published on the substrate remote: true / false,
+ * or undefined when it cannot be decided (a branch or SHA ref, which is never a tag; no network; git
+ * missing) so the caller only warns on a definite miss. `lsRemote` is injectable for tests.
+ */
+export function substrateRefPublished(
+  ref: string,
+  lsRemote: (url: string, pattern: string) => string = (url, pattern) =>
+    execFileSync("git", ["ls-remote", "--tags", url, pattern], { encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "ignore"] }),
+): boolean | undefined {
+  if (!/^v\d+\.\d+\.\d+/.test(ref)) return undefined;
+  try {
+    return lsRemote(SUBSTRATE_REPO_URL, `refs/tags/${ref}`).split("\n").some((l) => l.trim().endsWith(`refs/tags/${ref}`));
+  } catch {
+    return undefined;
+  }
+}

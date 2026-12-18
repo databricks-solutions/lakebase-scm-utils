@@ -52,6 +52,7 @@ export * from "./scm-claim-feature.js";
 export * from "./scm-adopt-state.js";
 export * from "./scm-abandon-feature.js";
 export * from "./scm-prepare-pr.js";
+export * from "./parent-sync.js";
 export * from "./scm-wait-ci.js";
 export * from "./scm-merge.js";
 export * from "./scm-recover-orphans.js";
