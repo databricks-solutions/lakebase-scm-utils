@@ -4,9 +4,52 @@ All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented
 
 ## 0.3.22 - 2026-12-22
 
-- **Rebase-and-revise resolves kit drive state by rule; no conflict markers left in kit JSON.** `resolveKitConflicts(cwd, featureSide)` names which merge side is the feature ("ours" when the parent is merged into the feature branch, "theirs" for the squash rebase, where HEAD is the parent). `.consort/workflow-state.json` now keeps the feature's copy (with the deploy pid and serve registry), and `.consort/smells.json` merges as JSON (`mergeSmellsLogs`: the union of the `detected` records, the feature's copy winning a shared record, revise-lap counts at their maximum). Before, both files were left with conflict markers and the drive's next read aborted, and the "ours" rule took the parent's copy under the squash rebase.
-- **Creating a long-running tier retries transient git network failures.** `withNetworkRetry` / `isTransientNetworkError` retry the tier's `git fetch` / `pull --ff-only` / `push -u` (bounded, with backoff) on a TLS/connection timeout, reset, DNS failure, early EOF or 5xx. The Lakebase branch already exists at that point, so one SSL timeout no longer leaves the project production-only; an auth failure or rejected push still fails at once.
-- **Unpublished substrate ref check reads npm.** `createProject`'s warning now checks whether the `.lakebase/scm-utils-ref` version is on the npm registry (`npm view`; E404 means unpublished), since CI installs the substrate from npm, not from a git tag.
+Fixes found by running Consort's parallel sprint (several features built concurrently, each rebased onto the
+parent tier the earlier ones moved) end to end on a real project.
+
+### Fixed
+
+- **Rebase-and-revise no longer leaves conflict markers in kit drive state.** When a feature is squash-rebased
+  onto a parent tier that moved on, Consort's own run-state files are resolved by rule instead of being left
+  for the agents:
+  - `.consort/workflow-state.json` keeps the **feature's** copy (it is the lane's drive-phase pointer), joining
+    `.consort/deploy/local.pid` and `serve-registry.json`.
+  - `.consort/smells.json` merges as **JSON** (`mergeSmellsLogs`): the union of both sides' `detected` records
+    (keyed by smell + story + detection time, the feature's copy winning a shared record) and the per-story
+    revise-lap counts at their maximum. A line-level union would corrupt it.
+  - `resolveKitConflicts(cwd, featureSide)` now names which merge side is the feature: `"ours"` when the parent
+    is merged into the feature branch (PR-time sync), `"theirs"` for the squash rebase (where HEAD is the
+    parent). Previously the "keep the feature's copy" rule used `ours` in both cases, so under the squash rebase
+    it silently kept the **parent's** copy.
+
+  Impact: before this, both files were left with `<<<<<<<` markers and the drive's next read of its own state
+  aborted (`Expected property name ... in JSON`) right after the rebase, so a feature that conflicted with a
+  sibling could never reach its deploy. Real code conflicts are still returned for the Navigator to assess and
+  the Driver to resolve, as before.
+
+- **Creating a long-running tier retries transient git network failures.** `withNetworkRetry` /
+  `isTransientNetworkError` retry the tier's `git fetch`, `git pull --ff-only` and `git push -u` (4 attempts,
+  with backoff) on a TLS/connection timeout, connection reset, DNS failure, early EOF or HTTP 5xx. The Lakebase
+  branch already exists by then, so one SSL timeout no longer leaves the project with a Lakebase tier but no git
+  tier. Non-network failures (authentication, a rejected push) still fail immediately.
+
+- **The "unpublished substrate ref" warning checks npm, not git tags.** `createProject` warns when the
+  `.lakebase/scm-utils-ref` it writes is not a published version. Since 0.3.20 the built `dist/` ships only in
+  the npm tarball, so CI installs the substrate from npm and a git tag alone cannot serve it. The check now runs
+  `npm view @databricks-solutions/lakebase-scm-utils@<version> version` (E404 means unpublished; an
+  undecidable result, such as no network, stays silent).
+
+### Other
+
+- `package-lock.json`'s own version had been left at 0.3.20; it now matches `package.json`.
+- New tests: the conflicted-JSON rebase (feature vs parent edits to `workflow-state.json` and `smells.json`),
+  the transient-vs-permanent retry classification and backoff, and the npm-registry published check.
+
+### Upgrading
+
+No API break and no consumer action required. `resolveKitConflicts`'s new `featureSide` parameter defaults to
+`"ours"`, so existing callers keep their behavior. Consort's parallel sprint (`consort-drive --sprint <s>
+--parallel`) needs this release for a feature whose rebase onto its parent tier conflicts with a sibling.
 
 ## 0.3.21 - 2026-12-18
 
