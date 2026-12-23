@@ -286,6 +286,35 @@ describe("rebase-and-revise: squashRebaseOntoParent / finishSquashRebase / recti
     expect(g(feat, "status", "--porcelain")).toBe("");
   });
 
+  it("kit drive-state JSON never keeps conflict markers: workflow-state keeps the FEATURE's copy, smells merge as JSON", async () => {
+    // Action Tracker F6: integrate-parent left <<<<<<< markers in .consort/smells.json + workflow-state.json
+    // (F7 had merged first) and the drive's next read aborted: "Expected property name or '}' in JSON".
+    const { squashRebaseOntoParent } = await import("../../scripts/lakebase/parent-sync");
+    const smells = (detected: unknown[], counts: Record<string, number>) => JSON.stringify({ detected, reflect_revise_count: counts }, null, 2);
+    const base1 = { smell: "reflect-ia-defect", story_id: "S1", detected_at: "t1" };
+    const [feat, sib] = setup({
+      "app.py": "a\n",
+      ".consort/workflow-state.json": JSON.stringify({ phase_feature_id: null, phase: "feature" }, null, 2),
+      ".consort/smells.json": smells([base1], {}),
+    });
+    put(feat, ".consort/workflow-state.json", JSON.stringify({ phase_feature_id: "F6", phase: "deploy" }, null, 2));
+    put(feat, ".consort/smells.json", smells([{ ...base1, resolution_kind: "revised" }, { smell: "f6-smell", story_id: "S2", detected_at: "t3" }], { S1: 1 }));
+    g(feat, "commit", "-qam", "feature");
+    put(sib, ".consort/workflow-state.json", JSON.stringify({ phase_feature_id: "F7", phase: "promote" }, null, 2));
+    put(sib, ".consort/smells.json", smells([base1, { smell: "f7-smell", story_id: "S1", detected_at: "t2" }], { S1: 2 }));
+    g(sib, "commit", "-qam", "sibling");
+    g(sib, "push", "-q", "origin", "staging");
+
+    const r = await squashRebaseOntoParent({ projectDir: feat, parent: "staging", message: "integrate" });
+    expect(r.kind).toBe("rebased");
+    const ws = JSON.parse(fs.readFileSync(path.join(feat, ".consort/workflow-state.json"), "utf8"));
+    expect(ws).toEqual({ phase_feature_id: "F6", phase: "deploy" });
+    const log = JSON.parse(fs.readFileSync(path.join(feat, ".consort/smells.json"), "utf8"));
+    expect(log.detected.map((d: { smell: string }) => d.smell)).toEqual(["reflect-ia-defect", "f7-smell", "f6-smell"]);
+    expect(log.detected[0].resolution_kind).toBe("revised"); // the feature's copy of a shared record wins
+    expect(log.reflect_revise_count).toEqual({ S1: 2 });
+  });
+
   it("re-points the feature's first migration onto the parent's new head (one linear chain, no merge revision)", async () => {
     const { squashRebaseOntoParent, alembicHeads } = await import("../../scripts/lakebase/parent-sync");
     const [feat, sib] = setup({

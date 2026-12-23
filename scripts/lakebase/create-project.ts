@@ -586,9 +586,9 @@ export async function createProject(
       // PR's CI fail at its first substrate step. Say so now, not at the first PR.
       if (substrateRefPublished(scmRef) === false) {
         warnings.push(
-          `Substrate ref ${scmRef} (written to .lakebase/scm-utils-ref) is not a published lakebase-scm-utils tag, ` +
+          `Substrate ref ${scmRef} (written to .lakebase/scm-utils-ref) is not published to the npm registry, ` +
             `so this project's CI cannot install the substrate and every PR fails at its first substrate step. ` +
-            `Publish ${scmRef}, or re-scaffold with LAKEBASE_SCM_UTILS_REF=<a published tag> (or edit .lakebase/scm-utils-ref and commit).`,
+            `npm-publish ${scmRef}, or re-scaffold with LAKEBASE_SCM_UTILS_REF=<a published tag> (or edit .lakebase/scm-utils-ref and commit).`,
         );
       }
     }
@@ -798,23 +798,27 @@ export async function createProject(
 // Re-exports for callers that only need ported leaves.
 export { writeEnvFile, verifyHooks, verifyWorkflows, verifyProject };
 
-/** The substrate repo CI installs from (`github:databricks-solutions/lakebase-scm-utils#<ref>`). */
-const SUBSTRATE_REPO_URL = "https://github.com/databricks-solutions/lakebase-scm-utils.git";
+/** The package CI installs the substrate from (the npm REGISTRY tarball, which ships the built dist/;
+ *  a git tag carries no dist/, so a tag alone cannot serve CI). */
+const SUBSTRATE_PACKAGE = "@databricks-solutions/lakebase-scm-utils";
 
 /**
- * Whether a VERSION-TAG substrate ref (`vX.Y.Z`) is published on the substrate remote: true / false,
- * or undefined when it cannot be decided (a branch or SHA ref, which is never a tag; no network; git
- * missing) so the caller only warns on a definite miss. `lsRemote` is injectable for tests.
+ * Whether a VERSION-TAG substrate ref (`vX.Y.Z`) is published on the npm registry CI installs from:
+ * true / false, or undefined when it cannot be decided (a branch or SHA ref, which is never a release;
+ * no network; npm missing) so the caller only warns on a definite miss (an E404). `npmView` is
+ * injectable for tests; it returns `npm view <spec> version` stdout or throws with npm's stderr.
  */
 export function substrateRefPublished(
   ref: string,
-  lsRemote: (url: string, pattern: string) => string = (url, pattern) =>
-    execFileSync("git", ["ls-remote", "--tags", url, pattern], { encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "ignore"] }),
+  npmView: (spec: string) => string = (spec) =>
+    execFileSync("npm", ["view", spec, "version"], { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }),
 ): boolean | undefined {
-  if (!/^v\d+\.\d+\.\d+/.test(ref)) return undefined;
+  const m = /^v(\d+\.\d+\.\d+.*)$/.exec(ref);
+  if (!m) return undefined;
   try {
-    return lsRemote(SUBSTRATE_REPO_URL, `refs/tags/${ref}`).split("\n").some((l) => l.trim().endsWith(`refs/tags/${ref}`));
-  } catch {
-    return undefined;
+    return npmView(`${SUBSTRATE_PACKAGE}@${m[1]}`).trim() === m[1];
+  } catch (err) {
+    const detail = `${err instanceof Error ? err.message : String(err)} ${(err as { stderr?: unknown })?.stderr ?? ""}`;
+    return /E404|is not in this registry|No match found/i.test(detail) ? false : undefined;
   }
 }

@@ -9,7 +9,9 @@
  * Kit-owned run state under `.consort/` resolves by rule, never by a human:
  *   - append-only / additive records (the correspondence log, the shared IA doc) take BOTH sides
  *     (a line-level union merge);
- *   - a lane's own runtime state (its deploy pid + serve registry) keeps the FEATURE branch's copy.
+ *   - the smells log merges as JSON (both sides' records survive);
+ *   - a lane's own runtime state (its deploy pid, serve registry, drive-phase pointer) keeps the
+ *     FEATURE branch's copy.
  * A conflict anywhere else is a real code conflict: the merge is aborted (the branch is left exactly as
  * it was) and the caller fails naming the files.
  */
@@ -22,8 +24,60 @@ import { exec } from "../util/exec.js";
 
 /** Kit-owned files that merge as a union of both sides (additive records). */
 export const UNION_MERGE_PATHS = [".consort/correspondence.jsonl", ".consort/design/ia.md"] as const;
-/** Kit-owned per-lane runtime state: keep the feature branch's copy. */
-export const OURS_MERGE_PATHS = [".consort/deploy/local.pid", ".consort/deploy/serve-registry.json"] as const;
+/** Kit-owned per-lane runtime state: keep the FEATURE branch's copy (the lane's own deploy pid, serve
+ *  registry, and coarse drive-phase pointer). */
+export const OURS_MERGE_PATHS = [
+  ".consort/deploy/local.pid",
+  ".consort/deploy/serve-registry.json",
+  ".consort/workflow-state.json",
+] as const;
+/** The smells log: both sides' records survive, merged as JSON (a line-level union corrupts it). */
+export const SMELLS_LOG_PATH = ".consort/smells.json";
+
+interface SmellsLogShape {
+  detected?: Array<{ smell?: string; story_id?: string; detected_at?: string } & Record<string, unknown>>;
+  reflect_revise_count?: Record<string, number>;
+  [k: string]: unknown;
+}
+
+/** Merge two smells logs: the union of the detected records (keyed by smell + story + detection time;
+ *  the FEATURE's copy wins when the same record differs, e.g. it resolved it), and the per-story revise
+ *  lap counts at their maximum. Unparseable input on one side yields the other side. */
+export function mergeSmellsLogs(parentText: string, featureText: string): string {
+  const parse = (t: string): SmellsLogShape | undefined => {
+    try {
+      return JSON.parse(t) as SmellsLogShape;
+    } catch {
+      return undefined;
+    }
+  };
+  const parent = parse(parentText);
+  const feature = parse(featureText);
+  if (!parent || !feature) return (feature ? featureText : parentText) || featureText;
+  const key = (r: { smell?: string; story_id?: string; detected_at?: string }) =>
+    `${r.smell ?? ""}|${r.story_id ?? ""}|${r.detected_at ?? ""}`;
+  const byKey = new Map<string, NonNullable<SmellsLogShape["detected"]>[number]>();
+  for (const r of parent.detected ?? []) byKey.set(key(r), r);
+  for (const r of feature.detected ?? []) byKey.set(key(r), r);
+  const counts: Record<string, number> = { ...(parent.reflect_revise_count ?? {}) };
+  for (const [story, n] of Object.entries(feature.reflect_revise_count ?? {})) counts[story] = Math.max(counts[story] ?? 0, n);
+  const merged: SmellsLogShape = {
+    ...parent,
+    ...feature,
+    detected: [...byKey.values()].sort((x, y) => String(x.detected_at ?? "").localeCompare(String(y.detected_at ?? ""))),
+    ...(Object.keys(counts).length > 0 ? { reflect_revise_count: counts } : {}),
+  };
+  return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
+/** One merge stage of a conflicted file (1 base, 2 ours, 3 theirs), or "" when absent on that side. */
+function stageText(cwd: string, n: number, file: string): string {
+  try {
+    return execFileSync("git", ["show", `:${n}:${file}`], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return "";
+  }
+}
 
 export type ParentSyncOutcome =
   | { kind: "up-to-date" }
@@ -132,19 +186,33 @@ export async function mergeMigrationHeads(
 
 /**
  * Resolve the CURRENT merge's conflicts in Consort's own files by rule (union for the additive
- * records, ours for a lane's runtime state) and stage them. Returns the files it resolved and the
- * REAL conflicts it left untouched (anything outside the kit-owned set), for the caller to abort on
- * or hand to an agent. Shared by the PR-time parent sync and the feature-complete rebase.
+ * records, a JSON merge for the smells log, the FEATURE's copy for a lane's runtime state) and stage
+ * them. Returns the files it resolved and the REAL conflicts it left untouched (anything outside the
+ * kit-owned set), for the caller to abort on or hand to an agent. Shared by the PR-time parent sync and
+ * the feature-complete rebase. `featureSide` names which merge side is the feature: "ours" when the
+ * parent is merged INTO the feature branch, "theirs" for the squash rebase (HEAD is the parent there).
+ * Left unresolved, a kit JSON file kept its conflict markers and the drive's next read crashed
+ * (Action Tracker F6: "Expected property name ... in JSON" right after integrate-parent).
  */
-export async function resolveKitConflicts(cwd: string): Promise<{ resolved: string[]; remaining: string[] }> {
+export async function resolveKitConflicts(
+  cwd: string,
+  featureSide: "ours" | "theirs" = "ours",
+): Promise<{ resolved: string[]; remaining: string[] }> {
   const conflicted = (await git(cwd, "diff --name-only --diff-filter=U")).split("\n").filter(Boolean);
   const union = new Set<string>(UNION_MERGE_PATHS);
-  const ours = new Set<string>(OURS_MERGE_PATHS);
-  const remaining = conflicted.filter((f) => !union.has(f) && !ours.has(f));
+  const feature = new Set<string>(OURS_MERGE_PATHS);
+  const remaining = conflicted.filter((f) => !union.has(f) && !feature.has(f) && f !== SMELLS_LOG_PATH);
   const resolved: string[] = [];
   for (const f of conflicted) {
-    if (ours.has(f)) {
-      await git(cwd, `checkout --ours -- ${JSON.stringify(f)}`);
+    if (feature.has(f)) {
+      await git(cwd, `checkout --${featureSide} -- ${JSON.stringify(f)}`);
+      await git(cwd, `add -- ${JSON.stringify(f)}`);
+      resolved.push(f);
+    } else if (f === SMELLS_LOG_PATH) {
+      const ours = stageText(cwd, 2, f);
+      const theirs = stageText(cwd, 3, f);
+      const [parentText, featureText] = featureSide === "ours" ? [theirs, ours] : [ours, theirs];
+      fs.writeFileSync(path.join(cwd, f), mergeSmellsLogs(parentText, featureText));
       await git(cwd, `add -- ${JSON.stringify(f)}`);
       resolved.push(f);
     } else if (union.has(f)) {
@@ -305,7 +373,8 @@ export async function squashRebaseOntoParent(args: {
   } catch {
     /* conflicts: resolved by rule below, or returned */
   }
-  const { resolved, remaining } = await resolveKitConflicts(cwd);
+  // The squash rebase applies the feature ONTO the parent: HEAD is the parent, the feature is "theirs".
+  const { resolved, remaining } = await resolveKitConflicts(cwd, "theirs");
   if (remaining.length > 0) return { kind: "conflict", parentSha, backupRef, resolved, files: remaining };
   return finishSquashRebase({ projectDir: cwd, parentRef, parentSha, backupRef, message: args.message, resolved });
 }

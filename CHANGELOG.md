@@ -2,6 +2,12 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.22 - 2026-12-22
+
+- **Rebase-and-revise resolves kit drive state by rule; no conflict markers left in kit JSON.** `resolveKitConflicts(cwd, featureSide)` names which merge side is the feature ("ours" when the parent is merged into the feature branch, "theirs" for the squash rebase, where HEAD is the parent). `.consort/workflow-state.json` now keeps the feature's copy (with the deploy pid and serve registry), and `.consort/smells.json` merges as JSON (`mergeSmellsLogs`: the union of the `detected` records, the feature's copy winning a shared record, revise-lap counts at their maximum). Before, both files were left with conflict markers and the drive's next read aborted, and the "ours" rule took the parent's copy under the squash rebase.
+- **Creating a long-running tier retries transient git network failures.** `withNetworkRetry` / `isTransientNetworkError` retry the tier's `git fetch` / `pull --ff-only` / `push -u` (bounded, with backoff) on a TLS/connection timeout, reset, DNS failure, early EOF or 5xx. The Lakebase branch already exists at that point, so one SSL timeout no longer leaves the project production-only; an auth failure or rejected push still fails at once.
+- **Unpublished substrate ref check reads npm.** `createProject`'s warning now checks whether the `.lakebase/scm-utils-ref` version is on the npm registry (`npm view`; E404 means unpublished), since CI installs the substrate from npm, not from a git tag.
+
 ## 0.3.21 - 2026-12-18
 
 - **Parent sync for rebase-and-revise (`parent-sync.ts`).** A feature branch whose parent tier moved on is squash-rebased onto `origin/<parent>` with a backup ref (`refs/consort/pre-integrate/<branch>`). Kit-owned files resolve by rule (union for `.consort/correspondence.jsonl` and `.consort/design/ia.md`, ours for `.consort/deploy/local.pid` and `serve-registry.json`), and the feature's alembic migrations are re-pointed onto the parent's head (`rectifyMigrationChain`, with a merge-heads fallback). `scm-prepare-pr` syncs with the parent before the push (error code `parent-conflict`) and pushes with `--force-with-lease`; `scm-wait-ci` runs one parent sync on a conflicting PR before reporting `pr-conflicting`.
