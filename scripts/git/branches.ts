@@ -104,7 +104,12 @@ export async function listRemoteBranches(
     const localBranches = await listLocalBranches({ cwd });
     const localNames = new Set(localBranches.map((b) => b.name));
 
-    const raw = await exec(`git branch -r --format="%(refname:short)"`, {
+    // Full ref names, each with its symbolic target: `refs/remotes/origin/HEAD` is a SYMREF (its target is
+    // set) and is never a branch. `git branch -r --format=%(refname:short)` shortened it to bare `origin`
+    // when no local branch had that name, which slipped past a "contains HEAD" filter (issue #223: the
+    // extension then created a local branch named `origin`), and that filter also hid a real branch with
+    // HEAD in its name.
+    const raw = await exec(`git for-each-ref --format="%(refname)%09%(symref)" refs/remotes/`, {
       cwd,
     });
     if (!raw) return [];
@@ -113,7 +118,9 @@ export async function listRemoteBranches(
     return raw
       .split("\n")
       .filter(Boolean)
-      .filter((name) => !name.includes("HEAD"))
+      .map((line) => line.split("\t"))
+      .filter(([, symref]) => !symref)
+      .map(([ref]) => ref.slice("refs/remotes/".length))
       .map((name) => {
         const shortName = name.startsWith(remotePrefix)
           ? name.slice(remotePrefix.length)

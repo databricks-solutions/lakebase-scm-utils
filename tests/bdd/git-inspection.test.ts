@@ -132,6 +132,35 @@ describe("listRemoteBranches", () => {
   });
 });
 
+describe("listRemoteBranches – the remote's HEAD is never a branch (issue #223)", () => {
+  // `git clone` sets refs/remotes/origin/HEAD; with no local branch named `origin`, git prints it as bare
+  // `origin`, which passed the old "name contains HEAD" filter, so the VS Code extension created a local
+  // branch named `origin` on every refresh. That filter also hid a real branch with HEAD in its name.
+  it("skips origin/HEAD in either spelling, and keeps a real branch whose name contains HEAD", async () => {
+    const remoteBare = mkTmp();
+    await exec("git init --bare -b main", { cwd: remoteBare });
+    const seed = mkTmp();
+    await gitInit(seed);
+    await configIdentity(seed);
+    await commitFile(seed, "a.txt", "a", "seed");
+    await exec("git checkout -b fix/HEADER-layout", { cwd: seed });
+    await commitFile(seed, "h.txt", "h", "header");
+    await exec("git checkout main", { cwd: seed });
+    await exec(`git remote add origin "${remoteBare}"`, { cwd: seed });
+    await exec("git push origin main fix/HEADER-layout", { cwd: seed });
+
+    const local = mkTmp();
+    await exec(`git clone "${remoteBare}" "${local}"`, { cwd: os.tmpdir() });
+    // the clone's origin/HEAD is set, and git lists it shortened to bare `origin`
+    expect(await exec(`git branch -r --format="%(refname:short)"`, { cwd: local })).toMatch(/^origin$/m);
+
+    const names = (await listRemoteBranches({ cwd: local })).map((b) => b.name);
+    expect(names).not.toContain("origin");
+    expect(names).not.toContain("HEAD");
+    expect(names).toContain("fix/HEADER-layout");
+  });
+});
+
 describe("hasRemoteBranch", () => {
   it("returns true for an existing remote branch, false for a missing one", async () => {
     const remoteBare = mkTmp();
