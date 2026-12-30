@@ -107,6 +107,12 @@ application-local.properties
 # committed kit-ref / scm-utils-ref pins above stay tracked deliberately.
 .lakebase/workflow-state.json
 
+# The drive's run-local markers: the operator's stop record (a held stop persists it), the role turn in
+# flight, and the role taking it (the test capture reads that one). Never committed.
+.consort/drive-stopped.json
+.consort/turn-in-flight.json
+.consort/turn-role.json
+
 # Per-agent local memory: each role subagent (memory: project) persists its own
 # learnings here mid-run. It is local + churny (re-written every run), not feature
 # code, so it must never be committed nor count as a dirty working tree , an
