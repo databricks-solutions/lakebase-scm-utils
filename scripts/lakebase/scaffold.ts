@@ -51,10 +51,11 @@ import { deployLanguageProject } from "./scaffold-language.js";
 import { findTemplatesDir } from "./templates-dir.js";
 import type { ProjectLanguage, ClientFramework, DotnetMigrationTool } from "./scaffold-language.js";
 import { copyDirSubstituted } from "../util/copy-dir-substituted.js";
+import { adaptWorkflowForRunner, recordRunnerType, type RunnerType } from "./runner-type.js";
 import type { SpringInitializrClient } from "./spring-initializr.js";
 
 export type { ProjectLanguage, ClientFramework };
-export type RunnerType = "self-hosted" | "github-hosted";
+export type { RunnerType };
 export type ScaffoldReportFn = (message: string, detail?: string) => void;
 
 
@@ -576,102 +577,20 @@ export async function deployGitignore(
 }
 
 /**
- * Patch the deployed workflows for the chosen runner type.
- *
- * Templates ship with `runs-on: self-hosted` + `actions/setup-java@v4`. This
- * is a historical default: most workspaces today register a self-hosted
- * runner alongside the project, so the templates match that path out of the
- * box (no patch needed - it just falls through and works).
- *
- * For each non-default mode, swap the bits that need swapping:
- *   - github-hosted: replace `runs-on: self-hosted` -> `runs-on: ubuntu-latest`
- *     across all .github/workflows/*.yml. setup-java already targets the
- *     online Maven on github-hosted runners, so nothing else changes.
- *   - self-hosted: replace the actions/setup-java block with a local-JDK
- *     detection step (the self-hosted runner pre-provisions JDK + a Maven
- *     mirror, so we don't want the online setup-java step).
+ * Adapt the deployed workflows for the chosen runner type (adaptWorkflowForRunner, the same adaptation
+ * the workflow refresh applies) and record the choice in .lakebase/runner-type, so a later refresh
+ * keeps it.
  */
 export async function patchWorkflowsForRunnerType(targetDir: string, runnerType: RunnerType): Promise<void> {
   const workflowDir = path.join(targetDir, ".github", "workflows");
-
-  if (runnerType === "github-hosted") {
-    for (const file of fs.existsSync(workflowDir) ? fs.readdirSync(workflowDir) : []) {
-      if (!file.endsWith(".yml") && !file.endsWith(".yaml")) continue;
-      const filePath = path.join(workflowDir, file);
-      let content = fs.readFileSync(filePath, "utf-8");
-      content = content.replace(/runs-on: self-hosted/g, "runs-on: ubuntu-latest");
-      fs.writeFileSync(filePath, content);
-    }
-    return;
-  }
-
-  // self-hosted: keep `runs-on: self-hosted` (template default) and swap in
-  // a probe-then-fallback JDK composite in place of actions/setup-java.
-  //
-  // Two steps:
-  //   (a) Probe for a local JDK. If present, capture JAVA_HOME and set
-  //       local_jdk=found. Step exits 0 regardless so the next step's
-  //       `if:` clause sees the output.
-  //   (b) If probe came back missing, fall back to actions/setup-java@v4
-  //       to download + cache a JDK. Works on self-hosted runners
-  //       (the action targets a runner-local cache; no sudo needed).
-  //
-  // The probe is platform-aware:
-  //   - macOS: /usr/bin/java is a stub that pops a GUI Software Update
-  //     dialog when no JDK is installed, blocking forever on headless
-  //     self-hosted runners. Probe via /usr/libexec/java_home instead,
-  //     which exits non-zero with no dialog when no JDK is present.
-  //   - Linux (and others): probe via `command -v java && java -version`
-  //     against the binary on PATH directly; no GUI stub exists.
-  //
-  // Both steps gated on `lang == 'java'` so Python / Node projects
-  // skip them entirely.
-  const localJdkStep = [
-    "- name: Set up JDK (probe local)",
-    "        id: jdk-probe",
-    "        if: steps.detect-lang.outputs.lang == 'java'",
-    "        run: |",
-    '          JH=""',
-    '          if [ "$(uname)" = "Darwin" ]; then',
-    '            JH="$(/usr/libexec/java_home 2>/dev/null || true)"',
-    "          elif command -v java >/dev/null 2>&1 && java -version >/dev/null 2>&1; then",
-    '            JH="$(dirname $(dirname $(readlink -f $(which java))))"',
-    "          fi",
-    '          if [ -n "$JH" ] && [ -x "$JH/bin/java" ]; then',
-    '            echo "JAVA_HOME=$JH" >> $GITHUB_ENV',
-    '            echo "local_jdk=found" >> $GITHUB_OUTPUT',
-    '            echo "Using local JDK: $JH"',
-    '            "$JH/bin/java" -version',
-    "          else",
-    '            echo "local_jdk=missing" >> $GITHUB_OUTPUT',
-    '            echo "No local JDK; will fall back to actions/setup-java in the next step."',
-    "          fi",
-    "",
-    "      - name: Set up JDK (download via actions/setup-java fallback)",
-    "        if: steps.detect-lang.outputs.lang == 'java' && steps.jdk-probe.outputs.local_jdk == 'missing'",
-    "        uses: actions/setup-java@v4",
-    "        with:",
-    "          java-version: '25'",
-    "          distribution: 'temurin'",
-    "",
-  ].join("\n");
-
-  for (const file of ["pr.yml", "merge.yml"]) {
+  for (const file of fs.existsSync(workflowDir) ? fs.readdirSync(workflowDir) : []) {
+    if (!file.endsWith(".yml") && !file.endsWith(".yaml")) continue;
     const filePath = path.join(workflowDir, file);
-    if (!fs.existsSync(filePath)) continue;
-    let content = fs.readFileSync(filePath, "utf-8");
-    // Replace actions/setup-java block with local JDK step.
-    // (Bug-fix from ScaffoldService: allow optional `if:` / other directives
-    // between "- name: Set up JDK" and "uses: actions/setup-java@v4". The
-    // extension's regex required them adjacent and silently no-op'd against
-    // current templates – surface this back via when the extension
-    // re-routes to this module.)
-    content = content.replace(
-      /- name: Set up JDK\n(?:\s+[\w-]+:.*\n)*\s+uses: actions\/setup-java@v4\n\s+with:\n(?:\s+#[^\n]*\n)*(?:\s+[\w-]+:.*\n)+/g,
-      localJdkStep
-    );
-    fs.writeFileSync(filePath, content);
+    const content = fs.readFileSync(filePath, "utf-8");
+    const adapted = adaptWorkflowForRunner(file, content, runnerType);
+    if (adapted !== content) fs.writeFileSync(filePath, adapted);
   }
+  recordRunnerType(targetDir, runnerType);
 }
 
 // ── Orchestrator ────────────────────────────────────────────────

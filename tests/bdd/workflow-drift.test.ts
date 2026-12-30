@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { detectWorkflowDrift, updateWorkflows } from "../../scripts/lakebase/workflow-drift.js";
+import { adaptWorkflowForRunner } from "../../scripts/lakebase/runner-type.js";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 // A real scaffold substitutes {{LAKEBASE_SCM_UTILS_VERSION}} with the kit's version;
@@ -49,11 +50,12 @@ function copyTemplate(projectDir: string, name: string): void {
   const dst = path.join(projectDir, ".github", "workflows", name);
   // A real scaffold resolves {{LAKEBASE_SCM_UTILS_VERSION}} to the kit's version as it
   // writes the file; copy the substituted content so the fixture matches what a
-  // correctly-scaffolded project actually holds (not the raw template).
+  // correctly-scaffolded project actually holds (not the raw template), adapted for its runner
+  // (self-hosted: these fixtures record no runner type and run on no ubuntu-latest).
   const content = fs
     .readFileSync(src, "utf8")
     .replace(/\{\{LAKEBASE_SCM_UTILS_VERSION\}\}/g, KIT_VERSION);
-  fs.writeFileSync(dst, content);
+  fs.writeFileSync(dst, adaptWorkflowForRunner(name, content, "self-hosted"));
 }
 
 describe("detectWorkflowDrift", () => {
