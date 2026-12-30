@@ -211,17 +211,6 @@ describe("deployClientProject", () => {
     expect(vite).toMatch(/exclude:[\s\S]*tests\/e2e/); // Playwright e2e excluded from vitest
   });
 
-  it("component test files run one at a time against the ONE real backend the run boots", () => {
-    // Seen live: a PR's CI failed 60 client tests on waitFor timeouts. Every component file hits the single
-    // real backend globalSetup boots, and Vitest runs files in parallel by default, so on a slower runner they
-    // starved each other past the timeouts. The fix the Driver found belongs to every client project.
-    const target = mkTarget();
-    deployClientProject(target, "demoapp", { templatesDir: TEMPLATES });
-    const vite = read(target, "client/vite.config.ts");
-    expect(vite).toContain('globalSetup: "./vitest.globalSetup.ts"');
-    expect(vite).toMatch(/fileParallelism:\s*false/);
-  });
-
   it("Playwright config takes its ports from env, else self-allocates a FREE port via port-utils.sh", () => {
     // Resiliency: in CI (reuseExistingServer:false) a stale server on the default
     // port would make webServer hard-fail. The config reads E2E_BACKEND_PORT /

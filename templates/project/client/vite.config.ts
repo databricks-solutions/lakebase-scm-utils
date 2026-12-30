@@ -44,10 +44,6 @@ export default defineConfig({
     // headroom of a real network round-trip.
     testTimeout: 20_000,
     hookTimeout: 30_000,
-    // Every component file hits that ONE real backend, so run the files one at a time: in parallel (Vitest's
-    // default) they starve each other past the timeouts above on a slower runner (a CI run failed 60
-    // correct tests on waitFor timeouts).
-    fileParallelism: false,
     // Keep Vitest's own `default` reporter for humans, and add the Consort per-test reporter:
     // it appends each `@T<id>`-named test to `.consort/test-run.jsonl` as it finishes, so the
     // dashboard lights client tests live alongside the backend (pytest) and E2E (Playwright) ones.
