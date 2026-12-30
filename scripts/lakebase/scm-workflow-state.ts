@@ -96,6 +96,9 @@ export interface ScmWorkflowState {
   merged_at?: string;
   migrate_run_url?: string;
   migrate_completed_at?: string;
+  /** The release (migrate) run still queued or running when the merge stopped waiting for it; cleared when
+   *  its outcome is recorded (migrate_run_url + migrate_completed_at, or the local apply). */
+  migrate_run_pending_url?: string;
 }
 
 /** Project-root-relative path to the gate-surface file. */
@@ -273,6 +276,7 @@ export function validateWorkflowState(value: unknown): ValidationResult {
     "merged_at",
     "migrate_run_url",
     "migrate_completed_at",
+    "migrate_run_pending_url",
     "$schema",
   ];
   for (const key of stringFields) {
@@ -356,6 +360,7 @@ export function validateWorkflowState(value: unknown): ValidationResult {
     "merged_at",
     "migrate_run_url",
     "migrate_completed_at",
+    "migrate_run_pending_url",
   ]);
   for (const key of Object.keys(v)) {
     if (!allowedKeys.has(key)) {
@@ -468,6 +473,7 @@ function orderForOutput(state: ScmWorkflowState): ScmWorkflowState {
     "merged_at",
     "migrate_run_url",
     "migrate_completed_at",
+    "migrate_run_pending_url",
   ];
   const out: Partial<ScmWorkflowState> = {};
   for (const k of keyOrder) {

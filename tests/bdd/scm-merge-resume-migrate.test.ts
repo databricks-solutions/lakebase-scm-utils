@@ -82,6 +82,51 @@ describe("resumePromotionMigrate", () => {
   });
 });
 
+// Seen live: the merge's release workflow sat queued for a runner past the merge step's wait; the state stayed
+// "merged, schema not confirmed" with nothing recording WHICH run was in flight, so the next drive could only
+// guess. The merge records the in-flight run; the resume reads its outcome before any local apply.
+describe("resumePromotionMigrate with a recorded release run (migrate_run_pending_url)", () => {
+  const RUN = "https://github.com/example/sample-app/actions/runs/1000000002";
+  const pending = { ...HALF_DONE, migrate_run_pending_url: RUN };
+  const state = (dir: string) => JSON.parse(readFileSync(join(dir, ".lakebase", "workflow-state.json"), "utf8"));
+  const never = async () => { throw new Error("must not apply"); };
+
+  it("still queued or running: a wait, nothing applied, nothing recorded", async () => {
+    const dir = project(pending);
+    try {
+      const r = await resumePromotionMigrate({ projectDir: dir, applyParentMigrations: never, pendingRunStatus: async () => ({ status: "queued" }) });
+      expect(r).toMatchObject({ resumed: false, waiting: true, runUrl: RUN });
+      expect(state(dir).migrate_completed_at).toBeUndefined();
+      expect(state(dir).migrate_run_pending_url).toBe(RUN);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("finished with success: the release workflow's migration is recorded, no local apply", async () => {
+    const dir = project(pending);
+    try {
+      const r = await resumePromotionMigrate({ projectDir: dir, applyParentMigrations: never, pendingRunStatus: async () => ({ status: "completed", conclusion: "success" }), now: () => new Date("2026-12-29T13:00:00.000Z") });
+      expect(r).toMatchObject({ resumed: true, runUrl: RUN });
+      expect(state(dir)).toMatchObject({ migrate_run_url: RUN, migrate_completed_at: "2026-12-29T13:00:00.000Z" });
+      expect(state(dir).migrate_run_pending_url).toBeUndefined();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("finished with a failure (or unreadable): the verified local apply, and the pending run is cleared", async () => {
+    for (const status of [async () => ({ status: "completed", conclusion: "failure" }), async () => undefined]) {
+      const dir = project(pending);
+      try {
+        let applied = 0;
+        const r = await resumePromotionMigrate({ projectDir: dir, applyParentMigrations: async () => { applied++; return { ok: true }; }, pendingRunStatus: status });
+        expect(r.resumed).toBe(true);
+        expect(applied).toBe(1);
+        expect(state(dir).migrate_completed_at).toBeTruthy();
+        expect(state(dir).migrate_run_pending_url).toBeUndefined();
+        expect(state(dir).migrate_run_url).toBeUndefined();
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  });
+});
+
 // The overwrite that hid the gap: the next feature's claim replaced the previous one's "merged, schema
 // pending" record (one claim slot), so a restart could only see the new claim and treated the previous
 // feature as shipped. A claim must
@@ -98,5 +143,28 @@ describe("claimFeatureBranch refuses while the previous promotion is HALF-DONE",
       expect(st.feature_id).toBe("F1-meetings");
       expect(st.migrate_completed_at).toBeUndefined();
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe("waitForWorkflowRun (--wait-release-sec)", () => {
+  it("polls until the run completes, within the budget", async () => {
+    const { waitForWorkflowRun } = await import("../../scripts/lakebase/scm-merge.cli.js");
+    let t = 0;
+    const seen = ["queued", "in_progress", "completed"];
+    const read = async () => ({ status: seen.shift() ?? "completed", conclusion: "success" });
+    const run = await waitForWorkflowRun(read, 120_000, 30_000, async (ms) => { t += ms; }, () => t)("u");
+    expect(run?.status).toBe("completed");
+    expect(t).toBe(60_000);
+  });
+  it("returns the still-running status once the budget is spent (a zero budget reads once)", async () => {
+    const { waitForWorkflowRun } = await import("../../scripts/lakebase/scm-merge.cli.js");
+    let t = 0;
+    let reads = 0;
+    const read = async () => { reads++; return { status: "queued" }; };
+    expect((await waitForWorkflowRun(read, 60_000, 30_000, async (ms) => { t += ms; }, () => t)("u"))?.status).toBe("queued");
+    expect(reads).toBe(3);
+    reads = 0;
+    expect((await waitForWorkflowRun(read, 0, 30_000, async () => {}, () => 0)("u"))?.status).toBe("queued");
+    expect(reads).toBe(1);
   });
 });

@@ -394,6 +394,21 @@ export async function listWorkflowRuns(
   }
 }
 
+/** One workflow run's status and conclusion, from its Actions URL
+ *  (`https://github.com/<owner>/<repo>/actions/runs/<id>`). Undefined when the URL does not parse or the
+ *  run cannot be read. */
+export async function getWorkflowRun(runUrl: string): Promise<{ status: string; conclusion: string } | undefined> {
+  const m = runUrl.match(/github\.com\/([^/]+)\/([^/]+)\/actions\/runs\/(\d+)/);
+  if (!m) return undefined;
+  try {
+    const ok = await octokit();
+    const { data } = await ok.rest.actions.getWorkflowRun({ owner: m[1], repo: m[2], run_id: Number(m[3]) });
+    return { status: data.status || "", conclusion: data.conclusion || "" };
+  } catch {
+    return undefined;
+  }
+}
+
 // ─── Branch ref ops ──────────────────────────────────────────────
 
 export interface FastForwardBranchArgs {
