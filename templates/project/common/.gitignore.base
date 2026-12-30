@@ -91,6 +91,8 @@ application-local.properties
 # them).
 .lakebase/kit-ref.local
 .lakebase/scm-utils-ref.local
+# consort-upgrade's rollback pin (the kit-ref it replaced): run-local, like the pins above.
+.lakebase/kit-ref.prev
 
 # A dev scaffold's LOCAL kit dirs (recorded when LAKEBASE_KIT_DIR / LAKEBASE_SCM_UTILS_DIR pointed at
 # a checkout): an absolute path on this machine, meaningless anywhere else, so never committed.
