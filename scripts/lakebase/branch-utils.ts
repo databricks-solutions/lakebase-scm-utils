@@ -60,6 +60,28 @@ export function isTtlTooLongError(stderr: string): boolean {
   return /expiration time exceeds the maximum expiration time/i.test(stderr);
 }
 
+const TTL_UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
+
+/**
+ * A caller's TTL as the create request needs it ("<seconds>s", the protobuf Duration JSON form).
+ * Takes what the Databricks CLI's own --ttl takes: the REST form (604800s, or bare seconds), a Go
+ * duration (168h, 1h30m) or day/week units (7d, 3w). Anything else throws, naming those forms
+ * (passed raw, the API refuses it with an unrelated JSON error).
+ */
+export function normalizeLakebaseTtl(ttl: string): string {
+  const t = ttl.trim();
+  let seconds = /^\d+$/.test(t) ? Number.parseInt(t, 10) : 0;
+  if (!seconds && /^(\d+[smhdw])+$/.test(t)) {
+    for (const [, n, unit] of t.matchAll(/(\d+)([smhdw])/g)) seconds += Number.parseInt(n, 10) * TTL_UNIT_SECONDS[unit];
+  }
+  if (!seconds) {
+    throw new LakebaseBranchError(
+      `Invalid ttl "${ttl}": use seconds (604800s), a Go duration (168h, 1h30m) or days/weeks (7d, 3w).`,
+    );
+  }
+  return `${seconds}s`;
+}
+
 /**
  * Parse a Lakebase-format TTL string ("<seconds>s") to integer seconds.
  * Returns undefined for malformed input. Pure; used in TTL-clamp math.

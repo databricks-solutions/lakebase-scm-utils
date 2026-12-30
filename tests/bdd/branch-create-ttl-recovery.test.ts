@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   parseLakebaseTtl,
+  normalizeLakebaseTtl,
   minLakebaseTtl,
   clearRetentionCache,
   getCachedProjectRetention,
@@ -40,6 +41,23 @@ describe("parseLakebaseTtl", () => {
     expect(parseLakebaseTtl("abc")).toBeUndefined();
     expect(parseLakebaseTtl("0s")).toBeUndefined();
     expect(parseLakebaseTtl("-100s")).toBeUndefined();
+  });
+});
+
+describe("normalizeLakebaseTtl (what a caller's --ttl becomes in the request)", () => {
+  it("takes the REST form, a Go duration or day/week units, as the Databricks CLI's --ttl does", () => {
+    expect(normalizeLakebaseTtl("86400s")).toBe("86400s");
+    expect(normalizeLakebaseTtl("3600")).toBe("3600s");
+    expect(normalizeLakebaseTtl("168h")).toBe("604800s");
+    expect(normalizeLakebaseTtl("1h30m")).toBe("5400s");
+    expect(normalizeLakebaseTtl("1d")).toBe("86400s");
+    expect(normalizeLakebaseTtl("3w")).toBe("1814400s");
+  });
+
+  it("refuses anything else, naming the accepted forms", () => {
+    for (const bad of ["", "1 day", "abc", "0s", "-1h", "1.5d", "7x"]) {
+      expect(() => normalizeLakebaseTtl(bad)).toThrow(/ttl .*604800s.*168h.*7d/);
+    }
   });
 });
 
@@ -331,6 +349,28 @@ describe("createBranch – TTL auto-recovery", () => {
 
     // Both the original and fallback attempts ran.
     expect(mockExecFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("a day-unit ttl reaches the request in the REST form; a malformed one is refused before any call", async () => {
+    let targetCreated = false;
+    mockGetBranchByName.mockImplementation((branchName: string) => {
+      if (branchName === "staging") return Promise.resolve(fakeBranch("staging", "production"));
+      if (branchName === "feature-x") return Promise.resolve(targetCreated ? fakeBranch("feature-x", "staging") : undefined);
+      return Promise.resolve(undefined);
+    });
+    mockExecFile.mockImplementationOnce((...args: unknown[]) => {
+      targetCreated = true;
+      const cb = args[args.length - 1] as (err: Error | null, value?: { stdout: string; stderr: string }) => void;
+      cb(null, { stdout: '{"name":"projects/test-project/branches/feature-x"}', stderr: "" });
+    });
+    await createBranch({ instance: "test-project", branch: "feature-x", parentBranch: "staging", ttl: "1d" });
+    const argv = mockExecFile.mock.calls[0][1] as string[];
+    expect((JSON.parse(argv[argv.indexOf("--json") + 1]) as { spec: { ttl?: string } }).spec.ttl).toBe("86400s");
+
+    mockExecFile.mockReset();
+    targetCreated = false;
+    await expect(createBranch({ instance: "test-project", branch: "feature-x", parentBranch: "staging", ttl: "1 day" })).rejects.toThrow(/ttl/);
+    expect(mockExecFile).not.toHaveBeenCalled();
   });
 
   it("does not probe get-project when no TTL was set (noExpiry path)", async () => {

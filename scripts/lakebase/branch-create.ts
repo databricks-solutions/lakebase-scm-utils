@@ -25,6 +25,7 @@ import {
   getDefaultBranch,
   isTtlTooLongError,
   minLakebaseTtl,
+  normalizeLakebaseTtl,
   projectPath,
 } from "./branch-utils.js";
 import { getProjectRetentionDuration } from "./lakebase-project.js";
@@ -136,7 +137,7 @@ function applyExpiration(spec: BranchSpec, ttl: string | undefined, noExpiry: bo
       `Cannot set both ttl ("${ttl}") and noExpiry: true on the same branch – they are mutually exclusive. Pass one or the other.`,
     );
   }
-  if (ttl) spec.ttl = ttl;
+  if (ttl) spec.ttl = normalizeLakebaseTtl(ttl);
   else if (noExpiry ?? true) spec.no_expiry = true;
 }
 
