@@ -131,7 +131,7 @@
     "libsodium-wrappers": "^0.9.0",
     "octokit": "^5.0.7",
     "pg": "^8.23.1",
-    "tar": "^7.5.23",
+    "tar": "^8.2.3",
     "tree-kill": "^1.2.2"
   },
   "devDependencies": {
