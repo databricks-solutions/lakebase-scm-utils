@@ -13,6 +13,7 @@ import { resolveProfileForHost } from "./databricks-profile.js";
 import { listBranches } from "./branch-utils.js";
 import { verifyHooks } from "./project-verify.js";
 import { detectLanguage } from "./schema-migrate.js";
+import { substrateNodeMinMajor } from "./scaffold.js";
 import { detectWorkflowDrift } from "./workflow-drift.js";
 import { checkGitHubScopes } from "../github/repo.js";
 
@@ -161,14 +162,18 @@ interface PrereqSpec {
   hint: string;
 }
 
+// The Node.js floor is this package's own `engines.node`: one source, so the doctor can never pass a
+// Node the substrate itself refuses.
+const NODE_MIN_MAJOR = substrateNodeMinMajor() ?? 22;
+
 const PREREQS: PrereqSpec[] = [
   {
     name: "node",
     cmd: "node",
     versionArgs: ["--version"],
-    minMajor: 20,
+    minMajor: NODE_MIN_MAJOR,
     label: "Node.js",
-    hint: "Install Node.js 20+ (e.g. `brew install node@20`, nvm, or https://nodejs.org).",
+    hint: `Install Node.js ${NODE_MIN_MAJOR}+ (e.g. \`brew install node@${NODE_MIN_MAJOR}\`, nvm, or https://nodejs.org).`,
   },
   {
     name: "npm",
@@ -176,7 +181,7 @@ const PREREQS: PrereqSpec[] = [
     versionArgs: ["--version"],
     minMajor: null,
     label: "npm",
-    hint: "npm ships with Node.js 20+; reinstall Node if it is missing.",
+    hint: `npm ships with Node.js ${NODE_MIN_MAJOR}+; reinstall Node if it is missing.`,
   },
   {
     name: "python",

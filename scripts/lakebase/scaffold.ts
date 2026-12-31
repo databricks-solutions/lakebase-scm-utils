@@ -399,13 +399,25 @@ export async function deployWorkflows(targetDir: string, opts?: ScaffoldOptions)
  * tag, which is fine for hermetic tests).
  */
 export function substrateVersion(opts?: ScaffoldOptions): string {
+  const v = substratePackageJson(opts)?.version;
+  return typeof v === "string" ? v : "unknown";
+}
+
+/** The lowest Node.js major this substrate supports: its own package.json `engines.node` (e.g. ">=22"),
+ *  the ONE source of the floor the doctor checks. Undefined when it cannot be read. */
+export function substrateNodeMinMajor(opts?: ScaffoldOptions): number | undefined {
+  const range = (substratePackageJson(opts)?.engines as { node?: unknown } | undefined)?.node;
+  const m = typeof range === "string" ? /(\d+)/.exec(range) : null;
+  return m ? Number(m[1]) : undefined;
+}
+
+/** This substrate's own package.json, or undefined when it is missing or malformed. */
+function substratePackageJson(opts?: ScaffoldOptions): Record<string, unknown> | undefined {
   try {
     const pkgRoot = path.dirname(path.dirname(templatesRoot(opts)));
-    const raw = fs.readFileSync(path.join(pkgRoot, "package.json"), "utf-8");
-    const pkg = JSON.parse(raw) as { version?: unknown };
-    return typeof pkg.version === "string" ? pkg.version : "unknown";
+    return JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf-8")) as Record<string, unknown>;
   } catch {
-    return "unknown";
+    return undefined;
   }
 }
 
