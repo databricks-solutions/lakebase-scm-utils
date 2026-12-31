@@ -158,13 +158,13 @@ export interface MergeArgs {
   /**
    * Pre-merge workflow self-heal. Bumping SCM_UTILS_REF upgrades the CLI (e.g.
    * the tier-migration guard) but leaves a scaffolded project's committed
-   * `.github/workflows/*.yml` at their older shape — so the promote's
+   * `.github/workflows/*.yml` at their older shape – so the promote's
    * `migrate-target` can run a stale `lakebase-schema-migrate apply` against the
    * parent TIER, which the guard refuses (CI red, cleanup skipped). This step
    * refreshes drifted workflow files to the pinned template (so the promote uses
    * `apply-tier`) and commits+pushes them onto the PR head BEFORE the merge, so
    * the merge commit carries the corrected workflow and the triggered `<tier>
-   * Merge` run passes. BEST-EFFORT: it never blocks the merge — a detect/refresh/
+   * Merge` run passes. BEST-EFFORT: it never blocks the merge – a detect/refresh/
    * push failure is recorded as a warning and the merge proceeds (the local
    * migrate fallback still keeps git and schema in sync). Defaults to the built-in
    * implementation ({@link defaultRefreshPromoteWorkflows}); injected in tests.
@@ -261,18 +261,18 @@ function shaMigratePredicate(
  * `migrate-target` step's `lakebase-schema-migrate apply-tier`) and the triggered
  * `<tier> Merge` run passes instead of failing on the tier guard. No-op when
  * nothing drifted. Scoped to `.github/workflows` so it never sweeps unrelated
- * working-tree changes. Callers invoke it BEST-EFFORT — a failure here must never
+ * working-tree changes. Callers invoke it BEST-EFFORT – a failure here must never
  * block the merge (the local migrate fallback still keeps git + schema in sync).
  */
 /** The ONLY paths a promotion merge may auto-resolve to the RUN (feature/head) side: the per-story
  *  pipeline.json ledger (per-feature, and the legacy top-level pointer). It is the feature branch's
- *  own durable bookkeeping — the tier has no authoritative copy — so on a promotion conflict the
+ *  own durable bookkeeping – the tier has no authoritative copy – so on a promotion conflict the
  *  head side always wins. Everything else is real divergence and must surface, never auto-resolve. */
 const PROMOTE_RUNSTATE_CONFLICT = /(^|\/)\.consort\/(features\/[^/]+\/)?pipeline\.json$/;
 
 /**
  * Clear a promotion-merge conflict that is ONLY the pipeline.json ledger, so GitHub can dispatch CI
- * and merge — WITHOUT untracking the ledger (it's durable run-state that must persist). Merges the
+ * and merge – WITHOUT untracking the ledger (it's durable run-state that must persist). Merges the
  * base into the PR head and resolves the ledger path(s) to the head (run) side, then pushes. This is
  * the merge-layer fix for the "pipeline.json conflict blocks promotion" defect, replacing the wrong
  * earlier approach of gitignoring/untracking it. Behavior:
@@ -280,7 +280,7 @@ const PROMOTE_RUNSTATE_CONFLICT = /(^|\/)\.consort\/(features\/[^/]+\/)?pipeline
  *   - a dirty tree OUTSIDE `.consort/` aborts (never auto-commit app code);
  *   - a conflict on any NON-ledger path aborts the merge + surfaces (real divergence isn't resolved);
  *   - a clean merge (no conflict) is a no-op (reconciled:false).
- * Only call this when the PR is actually CONFLICTING — a clean promote needs no merge commit.
+ * Only call this when the PR is actually CONFLICTING – a clean promote needs no merge commit.
  */
 export async function reconcilePromoteRunState(
   projectDir: string,
@@ -308,7 +308,7 @@ export async function reconcilePromoteRunState(
   } catch {
     conflicted = true;
   }
-  if (!conflicted) return { reconciled: false }; // clean merge (or already up to date) — nothing to resolve
+  if (!conflicted) return { reconciled: false }; // clean merge (or already up to date) – nothing to resolve
   const u = (await exec("git diff --name-only --diff-filter=U", o).catch(() => "")).split("\n").map((s) => s.trim()).filter(Boolean);
   const other = u.filter((p) => !PROMOTE_RUNSTATE_CONFLICT.test(p));
   if (u.length === 0 || other.length > 0) {
@@ -443,7 +443,7 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
   }
 
   // ─── Pre-merge CI-auth freshness preflight ───
-  // The promote merges to the tier branch, which triggers merge.yml (migrate-target) — that needs
+  // The promote merges to the tier branch, which triggers merge.yml (migrate-target) – that needs
   // a live DATABRICKS_TOKEN repo secret. A merge is not a push, so the pre-push hook does NOT
   // refresh it here; if the token has expired (or was never provisioned) the promote CI fails on
   // empty auth. Re-mint the canonical token when missing / near expiry. BEST-EFFORT: never blocks.
@@ -459,7 +459,7 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
 
   // ─── Pre-merge pipeline.json-ledger reconcile ───
   // The per-feature pipeline.json ledger is TRACKED (durable run-state) and can diverge between the
-  // feature branch and its tier, so the promotion PR lands CONFLICTING — GitHub won't dispatch CI or
+  // feature branch and its tier, so the promotion PR lands CONFLICTING – GitHub won't dispatch CI or
   // merge. When that happens, reconcile the ledger to the run (head) side at the MERGE layer and push,
   // so the PR goes mergeable WITHOUT untracking the ledger. Only runs when the PR is actually dirty;
   // a non-ledger conflict throws (real divergence surfaces). This is the correct replacement for the

@@ -81,7 +81,7 @@ describe("parseTargetsYaml", () => {
     expect(Object.keys(config.targets).sort()).toEqual(["dev", "prod"]);
     expect(config.targets.prod.workspace_profile).toBe("PROD");
     expect(config.targets.prod.lakebase_branch).toBe("production");
-    // prod is minimal — no optional fields.
+    // prod is minimal – no optional fields.
     expect(config.targets.prod.uc_catalog).toBeUndefined();
   });
 
@@ -177,7 +177,7 @@ describe("the shipped deploy-targets.yaml template", () => {
 
   it("probes /health, not / (which is the SPA catch-all that 404s when client/dist is unbuilt)", () => {
     // Regression (pm23): health_path "/" hit the React SPA catch-all, which mounts only when
-    // client/dist exists — so in the build lane "/" 404s and readiness false-negatives even
+    // client/dist exists – so in the build lane "/" 404s and readiness false-negatives even
     // though the app is healthy. /health answers 200 in every lane.
     const tpl = readFileSync(
       join(__dirname, "..", "..", "templates", "project", "common", "deploy-targets.yaml"),

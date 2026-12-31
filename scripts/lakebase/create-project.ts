@@ -300,7 +300,7 @@ export async function createProject(
   // missing requisite fails in seconds with a fix instead of mid-create (where it
   // orphans partial artifacts): the active account resolves (else a wrong/absent
   // token 403s LATE at the push), the full required scope set is present (repo +
-  // workflow — not just workflow), and the repo name is free. Conservative: notes
+  // workflow – not just workflow), and the repo name is free. Conservative: notes
   // (owner/org mismatch, invisible/advisory scopes) are surfaced but never block.
   if (useGithub) {
     report("Checking GitHub account + token requisites...");
@@ -314,8 +314,8 @@ export async function createProject(
 
   // The created-resources ledger (A3): each resource registers its teardown the
   // moment it is created, and a genuine provisioning throw inside the wrapper below
-  // rolls back ALL of them in reverse — the GitHub repo, the runner, the local dir,
-  // AND the Lakebase project together — leaving a clean "name is free" state (not
+  // rolls back ALL of them in reverse – the GitHub repo, the runner, the local dir,
+  // AND the Lakebase project together – leaving a clean "name is free" state (not
   // the old 4-artifact orphan where only the Lakebase project was undone). A
   // push-only failure is caught locally below and is NOT a provisioning throw, so
   // it never triggers a rollback.
@@ -382,7 +382,7 @@ export async function createProject(
   report("Creating Lakebase database (provisioning Postgres)...", lakebaseProjectId);
   await createLakebaseProject({ projectId: lakebaseProjectId, host });
   // From here on the Lakebase project EXISTS; register its teardown so a later
-  // provisioning throw rolls it back (W9) alongside the repo + dir above — a retry
+  // provisioning throw rolls it back (W9) alongside the repo + dir above – a retry
   // with the same name would otherwise collide with the reserved/soft-deleted slug.
   rollback.register(`Lakebase project ${lakebaseProjectId}`, () => deleteLakebaseProject({ projectId: lakebaseProjectId, host }));
 
@@ -463,7 +463,7 @@ export async function createProject(
   if (useGithub) {
     report("Setting up CI auth (service principal)...");
     try {
-      // Canonical CI-token identity (durable 90-day PAT, project-scoped comment) — defaults
+      // Canonical CI-token identity (durable 90-day PAT, project-scoped comment) – defaults
       // live in ci-secrets.ts so every mint path (create, repair, pre-push, preflight) matches.
       await syncCiSecrets({
         projectDir,
@@ -471,19 +471,19 @@ export async function createProject(
         lakebaseProjectId,
         ownerRepo: fullRepoName,
       });
-      // VERIFY the secrets actually landed — syncCiSecrets fail-softs a dropped PAT, and a
+      // VERIFY the secrets actually landed – syncCiSecrets fail-softs a dropped PAT, and a
       // swallowed failure here only surfaces at the first promotion CI run (no DATABASE_URL),
       // an entire feature later. Name the exact gaps + the one-command repair so it is actionable
       // NOW, not a buried warning.
       const missing = await missingCiSecrets(fullRepoName);
       if (missing.length > 0) {
-        const m = `CI auth incomplete — repo secret(s) MISSING: ${missing.join(", ")}. CI cannot provision a per-PR Lakebase branch until fixed. Repair with: lakebase-sync-ci-secrets (run in the project).`;
+        const m = `CI auth incomplete – repo secret(s) MISSING: ${missing.join(", ")}. CI cannot provision a per-PR Lakebase branch until fixed. Repair with: lakebase-sync-ci-secrets (run in the project).`;
         warnings.push(m);
         report(`WARNING: ${m}`);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      const m = `CI auth setup failed: ${msg}. CI will fail (no DATABASE_URL) until repaired — run: lakebase-sync-ci-secrets (in the project).`;
+      const m = `CI auth setup failed: ${msg}. CI will fail (no DATABASE_URL) until repaired – run: lakebase-sync-ci-secrets (in the project).`;
       warnings.push(m);
       report(`WARNING: ${m}`);
     }
@@ -630,8 +630,8 @@ export async function createProject(
   // The scaffolded project's pre-push hook runs `./scripts/lk`, which triggers the
   // one-time cold download of the Consort toolkit (hundreds of npm fetches). If that
   // very first `lk` is the PUSH's hook, the heavy download races the push and the push
-  // fails (the cold-download incident). Warming HERE — after the scaffold laid down
-  // scripts/lk, before the push — makes the hook find a populated cache. Best-effort
+  // fails (the cold-download incident). Warming HERE – after the scaffold laid down
+  // scripts/lk, before the push – makes the hook find a populated cache. Best-effort
   // with ONE retry: if warming still fails we do NOT block create (the push then
   // cold-downloads itself, exactly as before, and the retriable push below absorbs it).
   if (enableSftdd && useGithub) {
@@ -666,7 +666,7 @@ export async function createProject(
     if (lock.generated) {
       report(`  wrote client/package-lock.json${lock.swaps > 0 ? ` (normalized ${lock.swaps} proxy URL(s) to the public registry)` : ""}`);
     } else {
-      const m = `Could not generate client/package-lock.json (${lock.reason ?? "unknown"}). Generate it with: (cd client && npm install) — the lock is committed on first push.`;
+      const m = `Could not generate client/package-lock.json (${lock.reason ?? "unknown"}). Generate it with: (cd client && npm install) – the lock is committed on first push.`;
       warnings.push(m);
       report(`WARNING: ${m}`);
     }
@@ -678,7 +678,7 @@ export async function createProject(
   // NOT a provisioning fault (A2): repo + Lakebase + runner + scaffold all succeeded,
   // so tearing them down for a transient first-push cold download is wrong. Push with
   // ONE retry (the toolkit is cached after the warm above / the first hook run); if it
-  // STILL fails, leave every resource intact and print the one-line resume — do NOT
+  // STILL fails, leave every resource intact and print the one-line resume – do NOT
   // throw (which would fire the rollback ledger). A real `workflow`-scope rejection is
   // not transient and IS surfaced as a hard error.
   let pushLanded = !useGithub; // local-only: nothing to push → treat as landed
@@ -714,7 +714,7 @@ export async function createProject(
   // tiers 2/3 with --no-github is rejected up front by validateCreateInputs, so
   // by here useGithub is guaranteed true for any tiers>1 request.
   // Skip cleanly when the initial push did NOT land (A2): createLongRunningBranch
-  // forks off origin/main, which does not exist yet — cutting a tier now would fail.
+  // forks off origin/main, which does not exist yet – cutting a tier now would fail.
   // Surface the deferral so the user cuts the tiers after finishing the push.
   if ((tiers === 2 || tiers === 3) && !pushLanded) {
     const m =

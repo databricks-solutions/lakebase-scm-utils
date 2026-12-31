@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// CLI: (re)provision the repo's CI auth secrets — the standalone repair path.
+// CLI: (re)provision the repo's CI auth secrets – the standalone repair path.
 //
 // create-project runs syncCiSecrets ONCE, fail-soft (a failed PAT mint or `gh secret set` is
 // swallowed as a warning), and there was no way to retry without recreating the whole project.
 // So a repo could sit with ZERO CI secrets until a promotion CI run failed an entire feature
 // later (empty DATABRICKS_* → no DATABASE_URL → the test step aborts). This bin mints a fresh
 // CI PAT and sets DATABRICKS_HOST / LAKEBASE_PROJECT_ID / DATABRICKS_TOKEN, then VERIFIES all
-// three landed — exiting non-zero (naming the gaps) instead of leaving CI silently broken.
+// three landed – exiting non-zero (naming the gaps) instead of leaving CI silently broken.
 
 import * as path from "node:path";
 import { isCliEntry } from "../util/cli-entry.js";
@@ -47,7 +47,7 @@ const HELP = `lakebase-sync-ci-secrets
 (Re)provision the GitHub repo's CI auth: mint a fresh Databricks CI PAT and set
 DATABRICKS_HOST, LAKEBASE_PROJECT_ID, and DATABRICKS_TOKEN as repo Actions secrets,
 then verify all three are present. The standalone repair for the create-time
-"CI auth setup failed" warning — run it from the project, no recreate needed.
+"CI auth setup failed" warning – run it from the project, no recreate needed.
 
 Usage:
   lakebase-sync-ci-secrets [flags]
@@ -86,7 +86,7 @@ export async function runSyncCiSecretsCli(argv: string[]): Promise<number> {
   if (!host || !projectId) {
     process.stderr.write(
       `lakebase-sync-ci-secrets: missing ${!host ? "DATABRICKS_HOST" : ""}${!host && !projectId ? " and " : ""}${!projectId ? "LAKEBASE_PROJECT_ID" : ""}` +
-        ` — not in ${envPath}; pass --host / --project-id.\n`,
+        ` – not in ${envPath}; pass --host / --project-id.\n`,
     );
     return 2;
   }
@@ -101,14 +101,14 @@ export async function runSyncCiSecretsCli(argv: string[]): Promise<number> {
     ...(args.lifetimeSec ? { lifetimeSeconds: args.lifetimeSec } : {}),
   });
 
-  // VERIFY — the whole point of the repair. A silently-dropped PAT (the create-time failure
+  // VERIFY – the whole point of the repair. A silently-dropped PAT (the create-time failure
   // mode) leaves DATABRICKS_TOKEN absent; catch it here and exit non-zero rather than report success.
   const missing = await missingCiSecrets(ownerRepo);
   if (missing.length > 0) {
     process.stderr.write(
       `lakebase-sync-ci-secrets: sync ran but these secrets are still MISSING on ${ownerRepo}: ${missing.join(", ")}.\n` +
         (missing.includes("DATABRICKS_TOKEN")
-          ? `  DATABRICKS_TOKEN missing usually means 'databricks tokens create' failed — check your auth for ${host} (e.g. 'databricks auth login --host ${host}'), then re-run.\n`
+          ? `  DATABRICKS_TOKEN missing usually means 'databricks tokens create' failed – check your auth for ${host} (e.g. 'databricks auth login --host ${host}'), then re-run.\n`
           : ""),
     );
     return 3;

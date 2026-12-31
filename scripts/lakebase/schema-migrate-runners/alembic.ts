@@ -55,11 +55,11 @@ function hasUv(): boolean {
  * which is NOT on the runner's PATH, so that venv-local bin is preferred when it
  * exists (it is also what CI has after `uv sync`). But a FRESH clone / rehydrated
  * project has no `.venv` yet (nothing has run `uv sync`), and spawning bare
- * `alembic` then fails ENOENT — the failure the `lk lakebase-new-migration` path
+ * `alembic` then fails ENOENT – the failure the `lk lakebase-new-migration` path
  * hit on a never-synced project, before any test run created the venv. For such a
  * uv project (pyproject.toml present and `uv` on PATH) invoke via `uv run alembic`,
  * which auto-creates the venv and syncs the declared deps (alembic is a top-level
- * dep) BEFORE running — exactly what scripts/run-tests.sh relies on. CI is
+ * dep) BEFORE running – exactly what scripts/run-tests.sh relies on. CI is
  * unaffected: it hits the venv-local bin first. Last resort is bare `alembic`
  * (a pre-activated shell venv or a system-wide install).
  */

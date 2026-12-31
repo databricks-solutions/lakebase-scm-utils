@@ -1,13 +1,13 @@
 // Single source of truth for locating the `templates/project` tree used by every scaffold step
 // (client, language project, claude agents, Playwright harness). Previously each caller carried its
-// own identical walk-up copy, so the LAKEBASE_SCM_UTILS_DIR dev override — which points the whole
-// substrate at a local checkout — never reached the SCAFFOLD (only the post-scaffold lk shim honored
+// own identical walk-up copy, so the LAKEBASE_SCM_UTILS_DIR dev override – which points the whole
+// substrate at a local checkout – never reached the SCAFFOLD (only the post-scaffold lk shim honored
 // it), and a local-dist run scaffolded from the released package's templates instead of the local
 // working tree. This resolver closes that gap.
 //
 // Resolution order:
 //   1. LAKEBASE_SCM_UTILS_DIR (the dev override): scaffold from `<dir>/templates/project` when it is a
-//      real templates tree — so a local-dist run lays down the LOCAL templates, INCLUDING uncommitted
+//      real templates tree – so a local-dist run lays down the LOCAL templates, INCLUDING uncommitted
 //      working-tree files (the HELD footer, etc.), exactly matching what the project's lk shim resolves
 //      at runtime. One door: the override means "use the local substrate" everywhere, not just at runtime.
 //   2. Walk up from this module for the packaged `templates/project` (the normal installed-package case).

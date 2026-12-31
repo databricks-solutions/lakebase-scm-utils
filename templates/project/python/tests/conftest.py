@@ -27,9 +27,9 @@ logging.config.fileConfig = _file_config_keeping_loggers
 
 @pytest.fixture(scope="session", autouse=True)
 def real_branch_guard():
-    """Kit-owned, autouse: EVERY test runs against the REAL paired Lakebase branch — never localhost,
+    """Kit-owned, autouse: EVERY test runs against the REAL paired Lakebase branch – never localhost,
     in-memory, or a mock. This is the single canonical branch-pin guard; roles must NOT hand-roll their
-    own (a hand-rolled copy reliably drifts to the wrong host precedence — see below).
+    own (a hand-rolled copy reliably drifts to the wrong host precedence – see below).
 
     Host precedence is DATABASE_URL-FIRST, matching app/database.py: an explicit DATABASE_URL (the
     ephemeral-verify DSN, a CI secret, Docker) is the documented override the app honors verbatim, so the
@@ -58,7 +58,7 @@ def client(request):
 
     Tagged with the test's ``@pytest.mark.testid`` via the ``X-Consort-Test-Id`` header, so the
     backend's per-test capture (``app/consort_capture.py``) attributes the rows each request
-    RETRIEVES/STORES to this test — exactly as the Vitest fetch shim and the Playwright fixture do.
+    RETRIEVES/STORES to this test – exactly as the Vitest fetch shim and the Playwright fixture do.
     (Direct ``db_session`` setup/asserts bypass the app and are not captured, by design: the capture
     is what the test did THROUGH the app's ``/api``.)"""
     c = TestClient(app)
@@ -138,8 +138,8 @@ def _upgrade_to_head():
 # Each test tagged `@pytest.mark.testid("T37")` streams its lifecycle to `.consort/test-run.jsonl`:
 # `running` when it STARTS (pytest_runtest_setup), then `green`/`red`/`skipped` when it FINISHES
 # (pytest_runtest_makereport, the CALL phase). A dashboard tails that file and lights each bubble
-# the moment it changes, so even a single whole-suite run (story cadence) shows per-test progress —
-# pending -> running -> green — not an all-at-once batch flip. The `file` disambiguates a reused id
+# the moment it changes, so even a single whole-suite run (story cadence) shows per-test progress –
+# pending -> running -> green – not an all-at-once batch flip. The `file` disambiguates a reused id
 # across features (F1 and F2 may both have a T37); the reader keys by (scenario_file + id) and takes
 # the LAST write per key, so running -> green composes. Observability only.
 
@@ -151,7 +151,7 @@ def _consort_testid(item):
 
 def _consort_emit_test_run(test_id, status, item):
     """Append one per-test line to ``.consort/test-run.jsonl``. Best-effort with a SCOPED except
-    (the only errors this body can raise: file I/O, JSON serialization) — never a blanket
+    (the only errors this body can raise: file I/O, JSON serialization) – never a blanket
     ``except Exception``, which the kit's deterministic broad-integrity-except test-smell gate
     correctly flags even in a conftest. A reporter write must never break the suite."""
     try:
@@ -208,12 +208,12 @@ def _consort_owner_index(consort_dir):
 
 
 def _consort_test_owner(consort_dir, test_id, file_rel):
-    """Resolve (feature_id, story_id, ac_id) for a test id from the per-story test-lists — a property
+    """Resolve (feature_id, story_id, ac_id) for a test id from the per-story test-lists – a property
     of the TEST, read from the authoritative test-list, NEVER from which feature happens to be building
     now. Ids are unique only WITHIN a story, so a reused id has several owners; disambiguate by the
     owner whose scenario_file basename matches ``file_rel`` (the running test file pins ITSELF). If the
     running file still can't disambiguate, return None (leave it UNSCOPED) rather than attribute by the
-    active feature — a full-suite re-run under a LATER feature's lane would otherwise mis-stamp this
+    active feature – a full-suite re-run under a LATER feature's lane would otherwise mis-stamp this
     test's rows with that feature and the dashboard would scope them out. ``next.json`` is deliberately
     NOT consulted. Mirrors consort-capture.ts resolveOwner. Scoped, best-effort."""
     try:
@@ -278,10 +278,10 @@ _CONSORT_SNAPSHOT_TABLES = None  # public app tables for the per-test snapshot (
 def _consort_capture_tables(test_id, item, ts=None):
     """Append a per-test TABLE snapshot to ``.consort/table-snapshots.jsonl``, keyed by test id: the
     rows of each public app table AS THIS TEST LEFT THEM, captured on the CALL phase (before teardown
-    prunes). The dashboard shows the table 'as of' the running/selected test — same corpus/one-reader
+    prunes). The dashboard shows the table 'as of' the running/selected test – same corpus/one-reader
     path as the test-status view. Read-only + row-capped. A ``@migration`` test runs on its OWN
     isolated ephemeral branch and drops/recreates the table, so its snapshot is flagged ``isolated``.
-    Best-effort with a SCOPED except (DB errors + file I/O + JSON) — never a blanket catch, never
+    Best-effort with a SCOPED except (DB errors + file I/O + JSON) – never a blanket catch, never
     breaks the suite."""
     global _CONSORT_SNAPSHOT_TABLES
     try:
@@ -302,14 +302,14 @@ def _consort_capture_tables(test_id, item, ts=None):
         out = root / ".consort"
         out.mkdir(parents=True, exist_ok=True)
         # Stamp feature/story so the dashboard scopes this snapshot per feature (test ids repeat across
-        # features). Resolve the OWNER from the test-list by the test's own id+file — same resolution as
+        # features). Resolve the OWNER from the test-list by the test's own id+file – same resolution as
         # the agent-log test.result (_consort_record_test_result) and the client reporter's resolveOwner
         # (consort-capture.ts). Backend snapshots were previously UNSTAMPED, so once any client capture
         # stamped the feature the dashboard's attribution filter dropped them (records missing until the
-        # feature-deploy snapshot). Omit on no resolution — the reader keeps the line by test id (back-compat).
+        # feature-deploy snapshot). Omit on no resolution – the reader keeps the line by test id (back-compat).
         owner = _consort_test_owner(out, test_id, rel)
         # Reuse the green event's ts (threaded from makereport) so the snapshot is visible at the EXACT
-        # playhead tick the test greens — not one event later. Fall back to now() when called standalone.
+        # playhead tick the test greens – not one event later. Fall back to now() when called standalone.
         ts = ts or datetime.now(timezone.utc).isoformat()
         lines = []
         # ONE round trip per test: every table's capped rows + count in a single UNION ALL statement
@@ -357,7 +357,7 @@ def _consort_capture_tables(test_id, item, ts=None):
                         lines.append(json.dumps(rec, default=str))
                     break
         except SQLAlchemyError:
-            return  # branch unreachable / mid-migration — skip this snapshot, never fail the test
+            return  # branch unreachable / mid-migration – skip this snapshot, never fail the test
         if lines:
             with open(out / "table-snapshots.jsonl", "a", encoding="utf-8") as fh:
                 fh.write("\n".join(lines) + "\n")
@@ -371,7 +371,7 @@ def pytest_collection_modifyitems(config, items):
     rest. The build's per-cycle GREEN verify sets it to the CURRENT STORY's ids, so a cycle re-runs
     only its own story instead of every feature's suite (intra-story regressions still caught); the
     story-close REFACTOR + feature-deploy gates leave it UNSET and run the FULL cross-story suite (that
-    is where a cross-story regression is caught, before merge). UNTAGGED items (no testid — shared
+    is where a cross-story regression is caught, before merge). UNTAGGED items (no testid – shared
     fixtures / infra) are always KEPT, never deselected. Unset/empty => no-op (full collection)."""
     import os
     import re
@@ -432,7 +432,7 @@ def pytest_runtest_makereport(item, call):
         if test_id:
             status = "green" if report.passed else "red" if report.failed else "skipped"
             # ONE completion timestamp: the snapshot reuses the green event's ts so the table data is
-            # visible at the exact scrub tick the test greens (not one event later — the snapshot used
+            # visible at the exact scrub tick the test greens (not one event later – the snapshot used
             # to be written microseconds after the green event, so `snapshot.ts <= atTs` hid it a tick).
             ts = _consort_emit_test_run(test_id, status, item)
             _consort_capture_tables(test_id, item, ts)

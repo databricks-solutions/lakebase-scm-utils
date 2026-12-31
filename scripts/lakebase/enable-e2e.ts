@@ -336,12 +336,12 @@ export function addE2eToRunTestsScript(
   // FAIL-CLOSED: never ship a run-tests.sh that lost its primary suite. The base
   // template assigns REPO_ROOT and runs the pytest/vitest body; if the ORIGINAL
   // carried that body but the ASSEMBLED result would not, the cut dropped real
-  // content — throw rather than write a hollow, always-exit-0 harness (the clobber
+  // content – throw rather than write a hollow, always-exit-0 harness (the clobber
   // defect). A genuinely body-less original (nothing to preserve) is untouched.
   const BODY_SENTINEL = 'REPO_ROOT="$(cd';
   if (original.includes(BODY_SENTINEL) && !assembled.includes(BODY_SENTINEL)) {
     throw new Error(
-      `addE2eToRunTestsScript: refusing to write ${scriptPath} — the E2E assembly would drop the ` +
+      `addE2eToRunTestsScript: refusing to write ${scriptPath} – the E2E assembly would drop the ` +
         `primary-suite body (REPO_ROOT/pytest/vitest). This is the marker-match clobber; the marker ` +
         `must anchor to the appended block's own line, not a prose mention.`,
     );

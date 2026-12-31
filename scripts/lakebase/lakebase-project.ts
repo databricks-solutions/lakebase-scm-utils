@@ -52,8 +52,8 @@ export async function createLakebaseProject(args: LakebaseProjectArgs): Promise<
   const reportedState = status?.current_state ?? (result.state as string | undefined);
 
   // Fail-closed verification. `create-project` can exit 0 WITHOUT a live
-  // project — an async operation that returns before completion, or a no-op
-  // response for a reserved / soft-deleted slug — so we must NOT trust the
+  // project – an async operation that returns before completion, or a no-op
+  // response for a reserved / soft-deleted slug – so we must NOT trust the
   // create call's own output. The prior code defaulted a missing state to
   // "READY" and fabricated uid/name from the input args, which reported a
   // silent provisioning failure as "Project created successfully" (warnings:
@@ -106,12 +106,12 @@ export function assertCreatedProjectReady(
     throw new LakebaseProjectError(
       `Lakebase project "${projectId}" was not provisioned: create-project exited ` +
         `(reported state: ${reportedState ?? "none"}) but get-project cannot find it. ` +
-        `This is a silent provisioning failure — nothing was created.`,
+        `This is a silent provisioning failure – nothing was created.`,
     );
   }
   // The project exists (get-project found it). The Lakebase project resource has
   // no lifecycle current_state, so an absent/unknown state is the NORMAL shape and
-  // means provisioned — do NOT reject it (requiring "READY" false-failed EVERY
+  // means provisioned – do NOT reject it (requiring "READY" false-failed EVERY
   // create). Reject only an EXPLICIT non-READY state, should the API surface one.
   if (verified.state && verified.state !== "READY") {
     throw new LakebaseProjectError(

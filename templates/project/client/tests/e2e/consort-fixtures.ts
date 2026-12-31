@@ -1,9 +1,9 @@
 // Consort e2e test fixture: tag every spec's browser requests with the X-Consort-Test-Id header,
 // derived from the test title's @T<id>. The backend's per-test capture (app/consort_capture.py) uses
-// it to attribute the rows this spec RETRIEVES/STORES — the same per-test key the Vitest fetch shim
+// it to attribute the rows this spec RETRIEVES/STORES – the same per-test key the Vitest fetch shim
 // and the pytest client fixture set, so the dashboard's per-test table view works for e2e specs too.
 //
-// Import { test, expect } from THIS module in e2e specs instead of "@playwright/test" — nothing else
+// Import { test, expect } from THIS module in e2e specs instead of "@playwright/test" – nothing else
 // changes. (The header rides through Vite's /api proxy to the backend; it's inert in production.)
 import { test as base } from "@playwright/test";
 import { consortOwnerHeaders, findConsortDir } from "../../../consort-capture";
@@ -20,7 +20,7 @@ export const test = base.extend({
     const id = TEST_ID.exec(testInfo.title)?.[1];
     if (id) {
       // Carry the test's OWNING feature/story (resolved from the per-story test-list by this spec file
-      // + id) alongside the id, so the backend stamps the OWNER — never the active feature (next.json).
+      // + id) alongside the id, so the backend stamps the OWNER – never the active feature (next.json).
       const owner = consortOwnerHeaders(findConsortDir(process.cwd()), id, testInfo.file ?? "");
       await page.setExtraHTTPHeaders({ "X-Consort-Test-Id": id, ...owner });
     }

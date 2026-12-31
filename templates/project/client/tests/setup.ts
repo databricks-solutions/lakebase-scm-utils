@@ -1,10 +1,10 @@
 // Vitest setup: extends expect() with jest-dom matchers and clears the DOM between tests.
 //
-// Kit principle — never mock when a real counterpart exists: component tests hit the REAL backend
+// Kit principle – never mock when a real counterpart exists: component tests hit the REAL backend
 // over the REAL `/api` boundary. jsdom has no origin, so a relative `fetch("/api/stock")` throws
 // "Failed to parse URL"; this shim prefixes relative `/api` + `/health` with the backend the global
 // setup (`vitest.globalSetup.ts`) booted and published to `.consort/.vitest-backend`. The component
-// still only speaks HTTP — it never touches the DB. When no backend was booted (no base file) the
+// still only speaks HTTP – it never touches the DB. When no backend was booted (no base file) the
 // shim is inert, so a pure-presentation component test is unaffected.
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -24,9 +24,9 @@ configure({ asyncUtilTimeout: 10000 });
 const TEST_ID = /@(T\d+(?:-[a-z0-9-]+)?)/;
 
 // The @T<id> of the test currently running, so the fetch shim can tag each /api request with it (the
-// backend attributes the rows the request RETRIEVES/STORED to this test — app/consort_capture.py).
+// backend attributes the rows the request RETRIEVES/STORED to this test – app/consort_capture.py).
 // ALSO the test's OWNING feature/story, resolved from the per-story test-list by (this spec file +
-// id) — carried on the request so the backend stamps the OWNER, never the active feature (next.json).
+// id) – carried on the request so the backend stamps the OWNER, never the active feature (next.json).
 let currentTestId: string | null = null;
 let currentOwnerHeaders: Record<string, string> = {};
 beforeEach((ctx: { task?: { name?: string; file?: { filepath?: string } } }) => {
@@ -108,7 +108,7 @@ if (BACKEND_BASE) {
 
 // Per-test table-state capture lives HERE (the worker), not in the reporter: `BACKEND_BASE` is
 // resolved in the worker after globalSetup booted the backend (same read the shim above proved
-// works), whereas the reporter runs in the MAIN process where that base did not resolve — so the
+// works), whereas the reporter runs in the MAIN process where that base did not resolve – so the
 // reporter's capture silently no-op'd. Running it in afterEach is also version-independent (always
 // fires) and has the current test in context. Captures the DB state THIS component test left, keyed
 // by its @T<id>, via the app's snapshot route (shared writer with the pytest/Playwright reporters).

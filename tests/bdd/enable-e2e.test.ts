@@ -212,7 +212,7 @@ describe("addE2eToRunTestsScript", () => {
     // consort's vendored run-tests.sh documents the E2E-assembly contract in a header
     // comment that QUOTES the marker verbatim inside backticks. The old substring
     // `indexOf(MARKER)` matched that prose mention and truncated the ENTIRE primary
-    // body (REPO_ROOT + pytest + vitest), leaving a hollow, always-exit-0 harness —
+    // body (REPO_ROOT + pytest + vitest), leaving a hollow, always-exit-0 harness –
     // the clobber that silently disabled every honest-GREEN + deploy verify. The
     // marker must anchor to a standalone LINE, so the comment mention is ignored.
     const scriptPath = path.join(projectDir, "scripts", "run-tests.sh");

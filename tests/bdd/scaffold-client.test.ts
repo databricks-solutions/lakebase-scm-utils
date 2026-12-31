@@ -217,7 +217,7 @@ describe("deployClientProject", () => {
     // Resiliency: in CI (reuseExistingServer:false) a stale server on the default
     // port would make webServer hard-fail. The config reads E2E_BACKEND_PORT /
     // E2E_CLIENT_PORT (run-tests.sh / CI allocate free ones via port-utils.sh and
-    // hand them in). When NOTHING hands them in — a direct `npx playwright test` —
+    // hand them in). When NOTHING hands them in – a direct `npx playwright test` –
     // it probes a free port HERE via the SAME free_port helper and only defaults to
     // the conventional 8000/5173 if that is unavailable. The backend port must flow
     // into the uvicorn command, the /health poll URL, AND the Vite proxy target.
@@ -233,7 +233,7 @@ describe("deployClientProject", () => {
     expect(cfg).toMatch(/free_port/);
     expect(cfg).toMatch(/port-utils\.sh/);
     // WORKER REUSE: Playwright re-evaluates this config in each test worker, so resolvePort must
-    // PERSIST the chosen port into process.env — a worker then reads it back (via `fromEnv`)
+    // PERSIST the chosen port into process.env – a worker then reads it back (via `fromEnv`)
     // instead of re-allocating a DIFFERENT free port. Without it the main process picks 5173 +
     // starts Vite there, a worker finds 5173 taken, allocates 5174, points baseURL at 5174, and
     // the browser specs fail "not reachable" though the app is healthy on the real port.
@@ -267,10 +267,10 @@ describe("deployClientProject", () => {
     // before a later story's migration) serves the OLD schema , GET ok, a write to the new
     // table 500s. The backend command must `alembic upgrade head` THEN serve. Reuse is
     // CONTEXT-AWARE: only when the deploy-verify harness ALREADY served a migrated app (it
-    // exports BASE_URL) — reusing it is safe AND avoids the port collision that killed the whole
+    // exports BASE_URL) – reusing it is safe AND avoids the port collision that killed the whole
     // E2E suite ("address already in use" before any spec ran). OFF the deploy path (build
     // honest-GREEN + CI, BASE_URL unset) it stays false so Playwright boots + re-migrates its own
-    // backend — the stale-schema false-GREEN guard. The frontend keeps reuse (no schema).
+    // backend – the stale-schema false-GREEN guard. The frontend keeps reuse (no schema).
     const target = mkTarget();
     deployClientProject(target, "demoapp", { templatesDir: TEMPLATES });
     const cfg = read(target, "client/playwright.config.ts");

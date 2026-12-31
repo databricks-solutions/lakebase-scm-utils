@@ -6,19 +6,19 @@
 // runs `npm install` in client/, so no package-lock.json exists at the initial
 // commit. The user had to generate it by hand (README: `cd client && npm
 // install`), and when they did it on the Databricks network the lock pinned
-// npm-proxy.cloud.databricks.com in its `resolved` URLs — which hangs a cold
+// npm-proxy.cloud.databricks.com in its `resolved` URLs – which hangs a cold
 // install off-network (the lockfile-registry-guard hazard: the proxy host
 // resolves but never accepts a TCP connection off the Databricks network).
 //
 // WHAT: `npm install --package-lock-only` resolves the dep tree and writes
 // client/package-lock.json WITHOUT installing node_modules (fast, no tarball
 // downloads), then we host-swap any Databricks-proxy `resolved` host to
-// registry.npmjs.org (integrity hashes are unchanged — the proxy is a
+// registry.npmjs.org (integrity hashes are unchanged – the proxy is a
 // passthrough mirror of the same tarballs). The scaffold's `git add -A` initial
 // commit then picks the normalized lock up for free.
 //
 // Non-fatal: a resolve failure (offline, registry down) is a warning, not a
-// create abort — the user can still `cd client && npm install` as before.
+// create abort – the user can still `cd client && npm install` as before.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -48,7 +48,7 @@ export interface EnsureClientLockfileResult {
 
 /**
  * Host-swap any Databricks-proxy `resolved` URL to the public registry. A pure
- * string substitution — integrity hashes are left untouched because the proxy
+ * string substitution – integrity hashes are left untouched because the proxy
  * is a passthrough mirror of the same tarballs. Returns the rewritten text and
  * the number of swaps.
  */

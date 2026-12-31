@@ -58,7 +58,7 @@ export async function getCurrentUser(): Promise<string> {
 }
 
 export interface GitHubScopeStatus {
-  /** Granted OAuth scopes, or null when the token exposes NONE — a fine-grained
+  /** Granted OAuth scopes, or null when the token exposes NONE – a fine-grained
    *  PAT or GitHub App token carries no OAuth scope header; its permissions
    *  aren't a scope set, so callers MUST treat null as "unknown", never a miss. */
   granted: string[] | null;
@@ -73,7 +73,7 @@ export interface GitHubScopeStatus {
  * fine-grained PAT / GitHub App token omits it entirely → `granted: null`.
  * Reading your own user needs no special scope, so this succeeds for any VALID
  * token regardless of scopes (and throws, like the other ops, on a bad token /
- * network error — callers decide whether that is blocking).
+ * network error – callers decide whether that is blocking).
  */
 export async function checkGitHubScopes(
   required: readonly string[] = GITHUB_SCOPES

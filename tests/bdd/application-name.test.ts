@@ -2,7 +2,7 @@
 // `<brand>/<version>` , a transparent label (visible to the instance owner in their own
 // pg_stat_activity) reflecting WHO opened the connection:
 //   - ANY consumer's generic self-brand via LAKEBASE_SCM_CLIENT="<brand>/<version>" (e.g. the VS
-//     Code / Cursor extension sets `scm-extension/<v>`) — adding a consumer needs no scm-utils change;
+//     Code / Cursor extension sets `scm-extension/<v>`) – adding a consumer needs no scm-utils change;
 //   - `consort/<consort-version>` back-compat when Consort sets CONSORT_VERSION;
 //   - `scm-utils/<scm-utils-version>` when nothing is set (a bare CLI).
 // Precedence: LAKEBASE_SCM_CLIENT > CONSORT_VERSION > scm-utils. These assert every branch, the
@@ -53,7 +53,7 @@ describe("connection application_name label", () => {
     expect(connectionApplicationName()).toBe("scm-extension/0.6.24");
   });
 
-  it("a future consumer needs no scm-utils change — any brand label flows through", () => {
+  it("a future consumer needs no scm-utils change – any brand label flows through", () => {
     delete process.env.CONSORT_VERSION;
     process.env.LAKEBASE_SCM_CLIENT = "some-new-tool/1.2.3";
     expect(connectionApplicationName()).toBe("some-new-tool/1.2.3");

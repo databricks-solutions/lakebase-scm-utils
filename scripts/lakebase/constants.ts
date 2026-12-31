@@ -58,13 +58,13 @@ export const DEFAULT_ENDPOINT = "primary";
 // branch/schema/ping connections this package opens). The full label is
 // `<brand>/<version>` , see `connectionApplicationName()` in get-connection.ts , and it
 // reflects WHICH tool opened the connection:
-//   - ANY consumer that sets SCM_CLIENT_ENV (`LAKEBASE_SCM_CLIENT="<brand>/<version>"`) — the
+//   - ANY consumer that sets SCM_CLIENT_ENV (`LAKEBASE_SCM_CLIENT="<brand>/<version>"`) – the
 //     GENERIC, extensible path: a new consumer self-brands with NO scm-utils change. scm-utils
 //     sanitizes the value and uses it verbatim (e.g. the VS Code / Cursor extension sets
 //     `scm-extension/<ext-version>`);
-//   - `consort/<consort-version>` — BACK-COMPAT for Consort, which sets CONSORT_VERSION_ENV
+//   - `consort/<consort-version>` – BACK-COMPAT for Consort, which sets CONSORT_VERSION_ENV
 //     (older Consorts predate the generic env; keeping this means Consort needs no change);
-//   - `scm-utils/<scm-utils-version>` when nothing is set — a bare `lakebase-*` CLI falls back
+//   - `scm-utils/<scm-utils-version>` when nothing is set – a bare `lakebase-*` CLI falls back
 //     to this package's own brand.
 // Precedence: SCM_CLIENT_ENV > CONSORT_VERSION_ENV > scm-utils default.
 // A TRANSPARENT label , standard practice (psql, ORMs set one) , visible to the database OWNER
@@ -82,7 +82,7 @@ export const SCM_UTILS_APPLICATION_NAME = "scm-utils";
  * `LAKEBASE_SCM_CLIENT="<brand>/<version>"` (e.g. the VS Code / Cursor extension sets
  * `scm-extension/<ext-version>`), and connectionApplicationName() uses it (sanitized) as the
  * Postgres application_name. This is the extensibility point: adding a NEW consumer needs ZERO
- * scm-utils changes — the consumer just sets this env before its first connection. Takes
+ * scm-utils changes – the consumer just sets this env before its first connection. Takes
  * precedence over the CONSORT_VERSION back-compat path. The value is a full `<brand>/<version>`
  * label owned by the consumer (scm-utils no longer hardcodes per-consumer brand constants).
  * Brand convention: drop the `lakebase-` package prefix (lakebase-scm-utils -> scm-utils,

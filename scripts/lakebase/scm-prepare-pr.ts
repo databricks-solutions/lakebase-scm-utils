@@ -146,7 +146,7 @@ export async function preparePr(
 
   // Expiry-aware CI-auth preflight BEFORE the push: opening/updating the PR triggers
   // build-and-test, which needs a live DATABRICKS_TOKEN secret. Re-mint the canonical token
-  // when it is missing or near expiry so the run isn't DOA. Fail-soft — never blocks the PR
+  // when it is missing or near expiry so the run isn't DOA. Fail-soft – never blocks the PR
   // (the push's pre-push hook also refreshes; this is the belt-and-suspenders guarantee).
   const ciFreshness = await ensureCiSecretsFreshFromEnv(args.projectDir, { ownerRepo });
 

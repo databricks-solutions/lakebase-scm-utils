@@ -5,7 +5,7 @@
 // preflight all funnel through here, so there is exactly ONE CI-token identity:
 //   comment  = `GitHub Actions (<repo>)`  (project-scoped, matchable in `databricks tokens list`)
 //   lifetime = 90 days                    (durable: a CI rerun / downstream migrate that fires
-//                                           hours after the push still authenticates — FEIP-8020)
+//                                           hours after the push still authenticates – FEIP-8020)
 // A workspace with PATs disabled falls back to a short-lived (~1h) OAuth session token.
 //
 // Caller passes host + project-id directly (create-project no longer writes .env; the only
@@ -18,7 +18,7 @@ import { setRepoSecrets, listSecretNames } from "../github/secrets.js";
 import { getOwnerRepo } from "../git/remote.js";
 
 /** The repo Actions secrets CI needs to provision a per-PR Lakebase branch. Missing ANY of
- *  these leaves CI unable to produce a DATABASE_URL, so the test step aborts — the failure
+ *  these leaves CI unable to produce a DATABASE_URL, so the test step aborts – the failure
  *  that otherwise only surfaces at promotion, an entire feature after creation. */
 export const REQUIRED_CI_SECRETS = ["DATABRICKS_HOST", "LAKEBASE_PROJECT_ID", "DATABRICKS_TOKEN"] as const;
 
@@ -40,9 +40,9 @@ export function ciTokenComment(ownerRepo: string): string {
 }
 
 /** Which required CI secrets are NOT present on the repo (empty = fully provisioned). Used to
- *  VERIFY a sync landed — a `databricks tokens create` or `gh secret set` that fails must be
+ *  VERIFY a sync landed – a `databricks tokens create` or `gh secret set` that fails must be
  *  caught here, not swallowed, so CI-auth is never silently absent. NOTE: this checks the secret
- *  NAME exists, not whether the token behind it is still valid — expiry is {@link ciTokenExpiry}. */
+ *  NAME exists, not whether the token behind it is still valid – expiry is {@link ciTokenExpiry}. */
 export async function missingCiSecrets(ownerRepo: string): Promise<string[]> {
   const present = new Set(await listSecretNames(ownerRepo));
   return REQUIRED_CI_SECRETS.filter((n) => !present.has(n));
@@ -83,10 +83,10 @@ async function mintCiToken(args: {
     const token = parsed.token_value || parsed.token || "";
     if (token) return token;
   } catch {
-    // PAT mint failed (often: workspace disables PAT creation) — fall through to OAuth.
+    // PAT mint failed (often: workspace disables PAT creation) – fall through to OAuth.
   }
   // Fallback: OAuth session token (~1h). The pre-push hook re-mints on every push; a rerun that
-  // fires >1h after the last push will fail — PATs are strongly preferred where allowed.
+  // fires >1h after the last push will fail – PATs are strongly preferred where allowed.
   try {
     const raw = await runDatabricks(["auth", "token", "-o", "json"], {
       host: args.databricksHost,
@@ -101,7 +101,7 @@ async function mintCiToken(args: {
 }
 
 /** Synchronize Databricks + Lakebase CI secrets to the repo's Actions secrets. Mints a fresh
- *  canonical CI credential; a dropped mint is fail-soft (HOST/PROJECT_ID still ship) — the caller
+ *  canonical CI credential; a dropped mint is fail-soft (HOST/PROJECT_ID still ship) – the caller
  *  verifies via {@link missingCiSecrets} and surfaces the gap. */
 export async function syncCiSecrets(args: SyncCiSecretsArgs): Promise<void> {
   const ownerRepo = args.ownerRepo ?? (await getOwnerRepo(args.projectDir));
@@ -139,7 +139,7 @@ export interface CiTokenExpiryArgs {
   projectDir: string;
   /** Workspace host the tokens live on. */
   databricksHost: string;
-  /** ownerRepo (`owner/name`) — selects the canonical comment to match. */
+  /** ownerRepo (`owner/name`) – selects the canonical comment to match. */
   ownerRepo: string;
 }
 
@@ -232,7 +232,7 @@ export async function ensureCiSecretsFresh(args: EnsureCiSecretsFreshArgs): Prom
 }
 
 /** The fail-soft entry both CI-dispatch seams (prepare-pr, scm-merge) use: resolve host +
- *  project-id from the project's `.env`, run {@link ensureCiSecretsFresh}, and NEVER throw —
+ *  project-id from the project's `.env`, run {@link ensureCiSecretsFresh}, and NEVER throw –
  *  CI auth must never block opening a PR or promoting. Returns a `skipped` result when `.env`
  *  lacks the inputs (e.g. the pre-push hook will still refresh on the push) and a `failed` result
  *  when a needed re-mint's sync throws (surfaced as a loud note, not a block). */

@@ -2,7 +2,7 @@
 // (source_snapshot) or from a branch at a point-in-time (source_branch +
 // source_branch_time/lsn), instead of fork + `alembic upgrade head`. These
 // assert the create-branch / create-snapshot REQUEST SPEC is built correctly
-// (the Lakebase API's mutually-exclusive source groups) — hermetic, CLI mocked.
+// (the Lakebase API's mutually-exclusive source groups) – hermetic, CLI mocked.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { LakebaseBranchInfo } from "../../scripts/lakebase/branch-utils.js";
 import { buildSnapshotSpec } from "../../scripts/lakebase/snapshot.js";

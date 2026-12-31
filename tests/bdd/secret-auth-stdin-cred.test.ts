@@ -58,7 +58,7 @@ describe("runDatabricks({ input }) keeps a credential off the command line", () 
     // argv is the safe, credential-free shape.
     expect(argv).toContain("--json");
     expect(argv).toContain("@/dev/stdin");
-    // The secret arrives on stdin, as string_value (NOT bytes_value — the bare-stdin trap).
+    // The secret arrives on stdin, as string_value (NOT bytes_value – the bare-stdin trap).
     expect(stdin).toContain(SECRET);
     expect(JSON.parse(stdin)).toMatchObject({ scope: "s", key: "k", string_value: SECRET });
     expect(stdin).not.toContain("bytes_value");

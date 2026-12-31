@@ -3,11 +3,11 @@
 // Mirrors the Playwright reporter: a test whose name carries `@T<id>` streams its lifecycle to
 // `.consort/test-run.jsonl` so the Consort dashboard lights that bubble. Reuses the single
 // `emitTestRun` writer from the shared Playwright reporter one directory up (`../consort-test-reporter`)
-// — one writer, one JSONL shape, one `.consort` resolver.
+// – one writer, one JSONL shape, one `.consort` resolver.
 //
 // Recent Vitest (the "Reported Tasks" reporter API, v2.1+) fires per-test hooks, so we stream
 // `running` the moment a test starts and the final status when it ends. OLDER Vitest does not fire
-// those hooks — so `onFinished` is a BATCH BACKSTOP that emits any test the per-test hooks did not
+// those hooks – so `onFinished` is a BATCH BACKSTOP that emits any test the per-test hooks did not
 // already handle (tracked in `handled`), giving a correct end-of-run signal on any version. Typed
 // structurally (not against vitest's own types) so a vitest major bump can't break the build;
 // everything is wrapped so a reporter error can never fail the suite.
@@ -17,7 +17,7 @@ import { backendDiagnostics } from "./consort-backend-diagnostics";
 
 const TEST_ID = /@(T\d+(?:-[a-z0-9-]+)?)/;
 
-// NOTE: per-test TABLE-STATE capture does NOT live here — it is in `tests/setup.ts`'s afterEach,
+// NOTE: per-test TABLE-STATE capture does NOT live here – it is in `tests/setup.ts`'s afterEach,
 // which runs in the WORKER process where the booted backend's base URL (`.consort/.vitest-backend`)
 // actually resolves. This reporter runs in the MAIN process, where that base did not resolve, so a
 // capture here silently no-op'd. This reporter is purely the per-test STATUS stream (test-run.jsonl).

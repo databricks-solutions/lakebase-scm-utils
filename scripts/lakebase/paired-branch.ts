@@ -125,7 +125,7 @@ function gitIsAncestor(cwd: string, ancestor: string, descendant: string): boole
     });
     return true; // exit 0 = yes
   } catch {
-    return false; // exit 1 = no (or a ref error — treat as "not an ancestor")
+    return false; // exit 1 = no (or a ref error – treat as "not an ancestor")
   }
 }
 
@@ -135,12 +135,12 @@ function gitIsAncestor(cwd: string, ancestor: string, descendant: string): boole
  * superset of both:
  *
  *   - A promoted TIER (staging/main): the local tier is equal to or behind `origin` (tiers advance
- *     by pushed merges), so `origin` wins — matching the promoted state the paired Lakebase branch
+ *     by pushed merges), so `origin` wins – matching the promoted state the paired Lakebase branch
  *     was cut from.
  *   - An EXPERIMENT cut off a FEATURE branch: the feature branch carries the just-committed design
  *     corpus LOCALLY and may not be pushed yet, so `origin/<feature>` is STALE (behind local). The
  *     OLD "prefer origin unconditionally" rule forked the experiment from the pre-design commit,
- *     which then had no story artifacts on its working tree — the drive re-derived state as "no
+ *     which then had no story artifacts on its working tree – the drive re-derived state as "no
  *     design done" and reset the whole story back to breakdown. Preferring the LOCAL tip when it is
  *     ahead of origin forks from the design-carrying commit, which is also what the paired Lakebase
  *     branch was forked from, so git and the DB agree.
@@ -923,10 +923,10 @@ export async function mergePaired(args: MergePairedArgs): Promise<MergePairedRes
   //
   // A caller that merges mid-workflow (e.g. the per-story experiment accept) has
   // committed its CODE but deliberately leaves the disposable runtime-artifact
-  // churn (`.consort/`, `.lakebase/`, ... — RUNTIME_ARTIFACT_IGNORE) uncommitted so
+  // churn (`.consort/`, `.lakebase/`, ... – RUNTIME_ARTIFACT_IGNORE) uncommitted so
   // it never diverges from the target branch. A plain `git checkout` ABORTS on that
   // dirt ("local changes would be overwritten"), wedging the merge. So force the
-  // checkout to drop exactly that churn — but FIRST refuse if any dirty TRACKED file
+  // checkout to drop exactly that churn – but FIRST refuse if any dirty TRACKED file
   // lives OUTSIDE the ignore list, so -f never silently discards real source
   // (mirrors assertCleanForFork's guard, same RUNTIME_ARTIFACT_IGNORE convention).
   if (await isDirty({ cwd: args.cwd, ignore: [...RUNTIME_ARTIFACT_IGNORE], untracked: false })) {

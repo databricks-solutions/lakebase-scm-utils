@@ -1,5 +1,5 @@
 // Unit tests for scm-park-feature (phase B+): release a claim but KEEP the branch.
-// The distinguishing contract vs abandon is that deletePairedBranch is NEVER called — the parked
+// The distinguishing contract vs abandon is that deletePairedBranch is NEVER called – the parked
 // feature's branch survives so a later re-claim can resume it.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";

@@ -148,12 +148,12 @@ describe("waitForCi poll loop", () => {
 
   it("throws pr-conflicting (not timeout) when the PR has a merge conflict and no CI dispatched", async () => {
     // A CONFLICTING PR has no mergeable ref, so GitHub never dispatches the pull_request
-    // workflow — it sits at 0 runs forever. The waiter must surface this at once rather than
+    // workflow – it sits at 0 runs forever. The waiter must surface this at once rather than
     // spin to the timeout on a `pending` that can never advance (the drive hung on wait-ci).
     seedPrReady();
     const conflicting = {
       ...makePr("pending"),
-      checks: [], // 0 runs — GitHub never dispatched CI
+      checks: [], // 0 runs – GitHub never dispatched CI
       mergeable: false,
       mergeableState: "dirty", // merge conflict with base
     };
@@ -168,7 +168,7 @@ describe("waitForCi poll loop", () => {
         now: () => new Date("2026-06-03T12:00:00Z"),
       }),
     ).rejects.toMatchObject({ code: "pr-conflicting" });
-    // One poll is enough to detect it — it does NOT spin to the timeout.
+    // One poll is enough to detect it – it does NOT spin to the timeout.
     expect(fetchPr).toHaveBeenCalledTimes(1);
   });
 
@@ -230,11 +230,11 @@ describe("waitForCi poll loop", () => {
     expect(calls).toBeGreaterThan(1);
   });
 
-  // A run NO RUNNER picks up sits QUEUED forever (a self-hosted runner is offline) — it can never
+  // A run NO RUNNER picks up sits QUEUED forever (a self-hosted runner is offline) – it can never
   // advance, so the waiter must fast-fail with an actionable no-runner diagnosis rather than dead-wait
   // the full (30-min) timeout. Mirrors the pr-conflicting fast-fail. (The live F2 deploy hung 30 min
   // here because restore.sh had killed the runner.)
-  it("throws no-runner (not timeout) when checks stay QUEUED past the grace window — a self-hosted runner is offline", async () => {
+  it("throws no-runner (not timeout) when checks stay QUEUED past the grace window – a self-hosted runner is offline", async () => {
     seedPrReady();
     const queued = {
       ...makePr("pending"),
@@ -270,7 +270,7 @@ describe("waitForCi poll loop", () => {
   it("does NOT fast-fail no-runner once a check has STARTED (a started-then-hung run rides to the timeout)", async () => {
     seedPrReady();
     // IN_PROGRESS from the first poll: a runner picked it up, then it hangs. everStarted latches, so
-    // the no-runner path never trips even past the grace window — this is a genuine CI stall → timeout.
+    // the no-runner path never trips even past the grace window – this is a genuine CI stall → timeout.
     const inProgress = {
       ...makePr("pending"),
       checks: [{ name: "build-and-test", status: "IN_PROGRESS", conclusion: "", detailsUrl: "u" }],

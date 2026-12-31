@@ -1,14 +1,14 @@
 """Per-test RETRIEVED/STORED row capture (dev/test/CI only) for the Consort dashboard.
 
-The dashboard's per-test table view wants the rows each TEST actually touched — not the whole table.
+The dashboard's per-test table view wants the rows each TEST actually touched – not the whole table.
 Every test (pytest / Playwright / Vitest component) exercises the DB THROUGH this app over `/api`, so
 this app is the one place that sees every query. Each test tags its requests with an
 `X-Consort-Test-Id: T<id>` header; a middleware stashes that id in a contextvar for the request, and
 two SQLAlchemy events record the rows that request touched, keyed by the test id:
 
-  * RETRIEVED  — the ORM `load` event fires as each row is materialized into a mapped instance
+  * RETRIEVED  – the ORM `load` event fires as each row is materialized into a mapped instance
                  (covers every `select(Model)` read path).
-  * STORED     — the `after_cursor_execute` event fires for INSERT/UPDATE/DELETE; the written values
+  * STORED     – the `after_cursor_execute` event fires for INSERT/UPDATE/DELETE; the written values
                  live in the statement's bound parameters (the app writes via `insert(...).returning()`
                  executed as a statement, which `after_flush`/unit-of-work would NOT see). Recorded only
                  for params that NAME A REAL COLUMN: an INSERT binds the columns, but a parameterized
@@ -19,7 +19,7 @@ two SQLAlchemy events record the rows that request touched, keyed by the test id
 
 Each touched row is appended to `.consort/test-interactions.jsonl` as
 `{ts, test_id, table, op: "read"|"write", row}`. Guarded by the PRESENCE of a `.consort/` dir (dev/
-test/CI checkout, not a packaged prod app) exactly like the snapshot route — so this is simply absent
+test/CI checkout, not a packaged prod app) exactly like the snapshot route – so this is simply absent
 in a real deploy. Everything is wrapped so a capture write can NEVER fail a request.
 """
 
@@ -44,7 +44,7 @@ _TEST_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar("consort_t
 _BUFFER: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("consort_buffer", default=None)
 
 _WRITE_LOCK = threading.Lock()
-_ROWS_CAP = 200  # per (test, table, op) within one request — keep the log bounded
+_ROWS_CAP = 200  # per (test, table, op) within one request – keep the log bounded
 _DML = re.compile(r"^\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
 _TABLE = re.compile(r'(?:INTO|UPDATE|FROM)\s+"?([A-Za-z_][A-Za-z0-9_]*)"?', re.IGNORECASE)
 
@@ -107,7 +107,7 @@ def install(app: Any, engine: Engine, base: type[DeclarativeBase]) -> None:
     async def _consort_tag_request(request: Any, call_next: Any) -> Any:
         test_id = request.headers.get("x-consort-test-id")
         # The OWNER (feature, story) travels WITH the test: the harness resolves it from the test-list
-        # by the test's own file+id and sends it on every request. Stamp THAT — never the active
+        # by the test's own file+id and sends it on every request. Stamp THAT – never the active
         # feature (next.json). A full-suite re-run under a LATER feature's lane would otherwise stamp
         # this test's reads/writes with that feature, and the dashboard would scope them out (the
         # "retrieved shows nothing" bug). Absent header -> leave unscoped (the reader keeps it by
@@ -133,7 +133,7 @@ def install(app: Any, engine: Engine, base: type[DeclarativeBase]) -> None:
             table = target.__tablename__
             row = {c.key: getattr(target, c.key) for c in target.__table__.columns}
             _record(table, "read", row)
-        except Exception:  # noqa: BLE001 — capture must never break a load
+        except Exception:  # noqa: BLE001 – capture must never break a load
             pass
 
     # table name -> its real column names, so a write records the ROW's columns, never a parameterized

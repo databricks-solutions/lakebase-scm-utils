@@ -91,7 +91,7 @@ describe("deployGitignore", () => {
 
   it("ignores the TOP-LEVEL pipeline pointer but NEVER the per-feature ledger (it's tracked by design)", async () => {
     // The per-feature .consort/features/<id>/pipeline.json is the DURABLE per-story ledger,
-    // persisted on the feature branch so it survives across sessions — it must stay TRACKED.
+    // persisted on the feature branch so it survives across sessions – it must stay TRACKED.
     // A brief change ignored it, which lost the ledger and desynced consort-next; this guards the
     // revert. (A promotion-merge conflict on it is resolved at the merge layer, not by ignoring it.)
     const dir = mkTmp();

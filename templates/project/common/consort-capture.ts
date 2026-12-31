@@ -1,10 +1,10 @@
-// Consort per-test capture writers — FRAMEWORK-AGNOSTIC (no Playwright, no Vitest import).
+// Consort per-test capture writers – FRAMEWORK-AGNOSTIC (no Playwright, no Vitest import).
 //
 // These are the shared, pure Node helpers the three test reporters use to stream per-test signals to
 // `.consort/`: the status trail (`test-run.jsonl`) the dashboard tails to light bubbles, and the
 // per-test table snapshots (`table-snapshots.jsonl`) the dashboard reads for its table view. They
 // live in their OWN module (not in `consort-test-reporter.ts`) precisely because that file imports
-// `@playwright/test/reporter` for the Playwright Reporter class — and the Vitest client compile
+// `@playwright/test/reporter` for the Playwright Reporter class – and the Vitest client compile
 // (`tests/setup.ts` captures table state in an afterEach) must NOT drag Playwright's types through
 // the client's bundler-resolution tsconfig. Importing these from here keeps the client Playwright-free.
 //
@@ -41,7 +41,7 @@ export function emitTestRun(id: string, status: TestRunStatus, absFile: string, 
     // RECORD a durable per-test `test.result` into the agent-log AT RUN TIME (not a cycle-end batch),
     // so the dashboard lights each bubble the moment its test runs (live), scrubbing lights each test
     // AT the point it actually ran (the event sits at its real position in the stream), and a REPLAY of
-    // the recording does the same — the per-test trail is part of the durable record, not a live-only
+    // the recording does the same – the per-test trail is part of the durable record, not a live-only
     // overlay. Attributed to its story via the on-disk test-lists (the agent-log fold keys by
     // feature|story|test). Best-effort: a reporter write must never fail the suite.
     recordTestResultEvent(dir, id, status, file, ts);
@@ -51,7 +51,7 @@ export function emitTestRun(id: string, status: TestRunStatus, absFile: string, 
 }
 
 /** Owner of a test id, resolved from the project's per-story test-lists (the attribution the reporter
- *  lacks — it only sees id + file). Cached per process (a reporter process is one suite run). */
+ *  lacks – it only sees id + file). Cached per process (a reporter process is one suite run). */
 interface TestOwner { feature_id: string; story_id: string; ac_id: string; scenario_file?: string }
 const ownerIndexCache = new Map<string, Map<string, TestOwner[]>>();
 
@@ -87,18 +87,18 @@ function buildOwnerIndex(consortDir: string): Map<string, TestOwner[]> {
       }
     }
   } catch {
-    /* no test-lists (pre-design project) — leave the index empty; the kit's cycle-scoped emit covers it */
+    /* no test-lists (pre-design project) – leave the index empty; the kit's cycle-scoped emit covers it */
   }
   ownerIndexCache.set(consortDir, index);
   return index;
 }
 
-/** Resolve a (test id, file) to its single owning story — a property of the TEST, read from the
+/** Resolve a (test id, file) to its single owning story – a property of the TEST, read from the
  *  authoritative per-story test-list, NEVER from which feature happens to be building now. One owner
- *  -> it. Several (a T-id reused across features — ids are unique only WITHIN a story) -> the owner
+ *  -> it. Several (a T-id reused across features – ids are unique only WITHIN a story) -> the owner
  *  whose scenario_file basename matches the running file (a client/e2e spec, and now every test, pins
  *  ITSELF). If the running file still can't disambiguate, return null (leave it UNSCOPED) rather than
- *  attribute by the active feature — a full-suite re-run under a LATER feature's lane would otherwise
+ *  attribute by the active feature – a full-suite re-run under a LATER feature's lane would otherwise
  *  mis-stamp this test's rows with that feature, and the dashboard would scope them out. `next.json`
  *  is deliberately NOT consulted: attribution follows the test's identity, not the run that executed it. */
 export function resolveOwner(consortDir: string, id: string, file: string): TestOwner | null {
@@ -118,7 +118,7 @@ export function resolveOwner(consortDir: string, id: string, file: string): Test
 
 /** The owner-identity request headers a test harness sends on every `/api` call so the backend's
  *  capture stamps each read/write with the test's OWNING feature/story (app/consort_capture.py reads
- *  these, never next.json). Empty when the owner can't be resolved — the backend then leaves the line
+ *  these, never next.json). Empty when the owner can't be resolved – the backend then leaves the line
  *  unscoped (kept by test id, back-compat) rather than mis-stamped. */
 export function consortOwnerHeaders(consortDir: string, id: string, file: string): Record<string, string> {
   const owner = resolveOwner(consortDir, id, file);
@@ -150,7 +150,7 @@ function testRunnerRole(consortDir: string): string {
 export function recordTestResultEvent(consortDir: string, id: string, status: TestRunStatus, file: string, ts: string): void {
   try {
     const owner = resolveOwner(consortDir, id, file);
-    if (!owner) return; // cannot attribute (ambiguous reused id) — skip rather than mis-key a bubble
+    if (!owner) return; // cannot attribute (ambiguous reused id) – skip rather than mis-key a bubble
     const line =
       JSON.stringify({
         timestamp: ts,
@@ -172,7 +172,7 @@ export function recordTestResultEvent(consortDir: string, id: string, status: Te
 }
 
 /** Append a per-test TABLE snapshot (one line per table) to `.consort/table-snapshots.jsonl`, keyed
- *  by test id — parallel to `emitTestRun`. Best-effort. */
+ *  by test id – parallel to `emitTestRun`. Best-effort. */
 export function emitTableSnapshot(id: string, absFile: string, table: string, rows: unknown[], rowCount: number | null): void {
   try {
     const dir = findConsortDir(process.cwd());
@@ -200,10 +200,10 @@ export function emitTableSnapshot(id: string, absFile: string, table: string, ro
   }
 }
 
-/** Capture the DB state a test left — for the dashboard's per-test table view — by asking the app's
+/** Capture the DB state a test left – for the dashboard's per-test table view – by asking the app's
  *  read-only `/api/_consort/table-snapshot` route (the client never touches the DB; the app, which the
  *  test hit over `/api`, reports its rows). Writes one `emitTableSnapshot` per table, keyed by test id.
- *  Shared by the Playwright (e2e) AND Vitest (component) paths — both drive the DB THROUGH the app.
+ *  Shared by the Playwright (e2e) AND Vitest (component) paths – both drive the DB THROUGH the app.
  *  Best-effort + time-boxed: a missing route (prod app) or a slow/unreachable endpoint just skips it. */
 export async function captureTablesFromRoute(baseURL: string, id: string, absFile: string): Promise<void> {
   if (!baseURL) return;
@@ -211,7 +211,7 @@ export async function captureTablesFromRoute(baseURL: string, id: string, absFil
     // Time-box with Promise.race, NOT an AbortController signal: this runs in BOTH Node (Playwright /
     // pytest reporters) and jsdom (Vitest component afterEach), and a jsdom-realm AbortSignal is not an
     // instance of the AbortSignal Node's undici fetch expects ("Expected signal to be an instance of
-    // AbortSignal") — it throws there and the capture silently no-ops. A dangling GET on timeout is a
+    // AbortSignal") – it throws there and the capture silently no-ops. A dangling GET on timeout is a
     // harmless read-only best-effort call.
     const res = await Promise.race([
       fetch(`${baseURL.replace(/\/$/, "")}/api/_consort/table-snapshot`),
@@ -223,6 +223,6 @@ export async function captureTablesFromRoute(baseURL: string, id: string, absFil
       emitTableSnapshot(id, absFile, table, data.rows ?? [], data.row_count ?? null);
     }
   } catch {
-    /* route absent (prod) / unreachable / timed out — skip the snapshot */
+    /* route absent (prod) / unreachable / timed out – skip the snapshot */
   }
 }

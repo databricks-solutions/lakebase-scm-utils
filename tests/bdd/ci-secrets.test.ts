@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // missingCiSecrets is the VERIFY primitive behind the create-time check + the
 // lakebase-sync-ci-secrets repair: it reports which required CI secrets a repo still lacks,
 // so a dropped PAT / failed `gh secret set` is caught instead of silently leaving CI unauthed.
-// listSecretNames + setRepoSecrets hit octokit; runDatabricks shells out — stub all three.
+// listSecretNames + setRepoSecrets hit octokit; runDatabricks shells out – stub all three.
 const listSecretNames = vi.fn<(ownerRepo: string) => Promise<string[]>>();
 const setRepoSecrets = vi.fn<(ownerRepo: string, secrets: Record<string, string>) => Promise<void>>();
 vi.mock("../../scripts/github/secrets.js", () => ({

@@ -1,7 +1,7 @@
 // SCM workflow park (phase B+): release a feature claim WITHOUT tearing down the branch.
 //
-// Transitions feature-claimed -> scaffold-complete and switches HEAD to the parent tier, but — unlike
-// abandon — KEEPS the paired Lakebase + git branch intact. This frees the single SCM claim so another
+// Transitions feature-claimed -> scaffold-complete and switches HEAD to the parent tier, but – unlike
+// abandon – KEEPS the paired Lakebase + git branch intact. This frees the single SCM claim so another
 // feature can be claimed and driven, while the parked feature's work sits safely on its branch. The
 // claim model makes RESUMING free: `lakebase-scm-claim-feature-branch <same-feature>` re-claims from
 // scaffold-complete and `createFeaturePairedBranch` reuses the existing paired branch as-is (DB and
@@ -40,7 +40,7 @@ export interface ParkFeatureArgs {
 
 export interface ParkFeatureResult {
   state: ScmWorkflowState;
-  /** The branch left intact (git name) — resume with `lakebase-scm-claim-feature-branch`. */
+  /** The branch left intact (git name) – resume with `lakebase-scm-claim-feature-branch`. */
   keptBranch: string;
   /** The feature id that was parked (for logging / the consort bookkeeping repoint). */
   parkedFeatureId: string;
@@ -57,7 +57,7 @@ export async function parkFeatureBranch(
     "park",
   );
 
-  // Park's distinguishing (non-)step: the paired branch is DELIBERATELY left in place — this is the
+  // Park's distinguishing (non-)step: the paired branch is DELIBERATELY left in place – this is the
   // whole point. Just reset the claim row so the next feature can be claimed.
   const reset = resetToScaffoldComplete(args.projectDir, current);
 

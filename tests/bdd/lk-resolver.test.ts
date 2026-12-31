@@ -256,7 +256,7 @@ describe("lk resolver shim", () => {
   it("a --help request on a COLD cache does NOT install: it short-circuits with a 'warm first' note", () => {
     // Printing usage must have no side effects. The cache for this ref is cold and the
     // package IS configured, so without the help short-circuit the shim would kick off a
-    // one-time (here: doomed/offline) install just to show --help — the alarming "my
+    // one-time (here: doomed/offline) install just to show --help – the alarming "my
     // --help refreshed the cache?!" surprise. Instead it exits 0 with a clear note and
     // never execs the bin. (No network: a real install attempt would time out/fail.)
     const r = runLk(["consort-log", "--help"], { XDG_CACHE_HOME: join(work, "cache"), LAKEBASE_KIT_REF: "coldref", LAKEBASE_KIT_PACKAGE: PKG });

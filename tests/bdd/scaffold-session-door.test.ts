@@ -5,7 +5,7 @@ import path from "node:path";
 // P5 (layering-door scaffold): the request-scoped DB session door is shipped in the REPOSITORY
 // layer (app/repositories/session.py: get_session), NOT as a get_db dependency in infrastructure
 // (app/database.py). This is what stops a service-backed feature's boundary from importing the DB
-// session from infrastructure — the stockflow S1 `from app.database import get_db` layering
+// session from infrastructure – the stockflow S1 `from app.database import get_db` layering
 // violation that forced a review->refactor lap. The driver depends on a session the service
 // exposes (sourced from this repository-layer door); app/database.py stays pure infrastructure.
 
@@ -27,7 +27,7 @@ describe("scaffold session door lives in the repository layer (P5)", () => {
     expect(s).toMatch(/finally:/); // always closes
   });
 
-  it("app/database.py is pure infrastructure — no get_db session dependency", () => {
+  it("app/database.py is pure infrastructure – no get_db session dependency", () => {
     const db = read("python/app/database.py");
     expect(db).not.toMatch(/def get_db\b/); // the removed temptation
     // still the infra building blocks

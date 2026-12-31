@@ -67,7 +67,7 @@ def _is_up(url: str) -> bool:
         return exc.code < 500
     except (urllib.error.URLError, OSError):
         # NOT a broad-integrity swallow: a readiness poll returns False on the server
-        # not-yet-listening (connection refused / DNS / socket timeout — all URLError/OSError),
+        # not-yet-listening (connection refused / DNS / socket timeout – all URLError/OSError),
         # never masks a DB-integrity violation. Narrow so the smell gate does not false-positive.
         return False
 

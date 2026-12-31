@@ -1,5 +1,5 @@
 // mergePaired must switch to the merge target even when the disposable
-// runtime-artifact churn (.consort/, .lakebase/, ...) is dirty + tracked — the
+// runtime-artifact churn (.consort/, .lakebase/, ...) is dirty + tracked – the
 // per-story experiment accept commits its CODE but deliberately leaves that churn
 // uncommitted, and a plain `git checkout <into>` ABORTS on it ("local changes would
 // be overwritten"), wedging the merge. The fix force-checks-out past that churn but
@@ -53,7 +53,7 @@ afterEach(() => {
 
 describe("mergePaired dirty-tree handling", () => {
   it("force-checks-out past dirty runtime-artifact churn and merges (the accept-path fix)", async () => {
-    // On the experiment branch, dirty the disposable runtime state (tracked) — the
+    // On the experiment branch, dirty the disposable runtime state (tracked) – the
     // exact condition the accept path leaves behind. A plain checkout would abort.
     writeFileSync(join(repo, ".consort/workflow-state.json"), '{"phase":"awaiting-acceptance"}\n');
     expect(git(repo, "status", "--porcelain")).toContain(".consort/workflow-state.json");

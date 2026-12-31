@@ -233,7 +233,7 @@ describe("checkGitHubTokenScope (the .github/workflows/* push precondition)", ()
     expect(r.hint).toMatch(/gh auth refresh -h github\.com -s workflow/);
   });
 
-  it("SKIPS (not fail) when scopes aren't visible — a fine-grained / App token", async () => {
+  it("SKIPS (not fail) when scopes aren't visible – a fine-grained / App token", async () => {
     const r = await checkGitHubTokenScope(async () => ({ granted: null, missing: [] }));
     expect(r.status).toBe("skip");
   });

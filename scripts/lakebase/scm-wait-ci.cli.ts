@@ -76,7 +76,7 @@ Exit codes:
   2 = precondition refused (wrong state, missing branch)
   3 = CI failed (state unchanged; re-push fixes + re-run)
   4 = timeout (state unchanged; re-run with a larger budget)
-  5 = no runner (CI queued, never started; a self-hosted runner is offline — start it + re-run)
+  5 = no runner (CI queued, never started; a self-hosted runner is offline – start it + re-run)
 `;
 
 interface Report {

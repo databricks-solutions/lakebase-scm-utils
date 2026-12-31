@@ -52,7 +52,7 @@ export default defineConfig({
       // Migrate BEFORE serving so the e2e runs against the current schema. Reuse ONLY when the
       // deploy-verify harness already served a migrated app (it exports BASE_URL); otherwise
       // (build honest-GREEN + CI, nothing pre-serving) stay false so Playwright boots + migrates
-      // its own backend — a server started before a later story's migration serves a stale schema
+      // its own backend – a server started before a later story's migration serves a stale schema
       // (GET ok, write to the new table 500s) and reuse skips the migrate step.
       // 127.0.0.1, not localhost: uvicorn binds IPv4 127.0.0.1 by default, but on
       // macOS `localhost` resolves to IPv6 ::1 first, so a localhost readiness poll

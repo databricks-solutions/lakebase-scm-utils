@@ -22,11 +22,11 @@ def health():
 # ── Consort dashboard table-snapshot (dev/test/CI only) ─────────────────────
 # A READ-ONLY peek at the current rows of each public table, for the Consort
 # dashboard's per-test table view. E2E (Playwright) specs mutate the DB THROUGH
-# the app, so the app is the one process already connected to the branch — the
+# the app, so the app is the one process already connected to the branch – the
 # E2E reporter calls this after each spec to record the DB state that spec left.
 # Guarded by the PRESENCE of a `.consort/` dir at the project root: present in a
 # dev/test/CI checkout but NOT in a packaged production app, so the route is
-# simply absent in a real deploy — no env flag, no per-server wiring. Read-only,
+# simply absent in a real deploy – no env flag, no per-server wiring. Read-only,
 # row-capped, identifier-validated.
 _PROJECT_ROOT = os.path.join(os.path.dirname(__file__), os.pardir)
 if os.path.isdir(os.path.join(_PROJECT_ROOT, ".consort")):

@@ -6,7 +6,7 @@
 // The Consort wordmark lockup is served from client/public/ (consort-lockup.svg +
 // consort-lockup-white.svg). WHICH variant renders is driven by the --consort-lockup
 // token in theme.css, which consort-apply-design-theme sets to contrast with the app's
-// OWN page surface (white wordmark on a dark theme, dark wordmark on light) — these apps
+// OWN page surface (white wordmark on a dark theme, dark wordmark on light) – these apps
 // each have one palette, so surface luminance, not the viewer's OS theme, is the signal.
 // Styled from design tokens with literal fallbacks so it stays legible under any guide
 // (and pre-apply, on the scaffold baseline). Only the "Made with" label is muted; the
@@ -15,7 +15,7 @@
 // Pinned CENTER-BOTTOM: full width (so justify-center centers across the whole viewport)
 // and `margin-top: auto`, which pushes the footer to the bottom of App's flex-column
 // app-shell (min-height: 100vh) on short pages, and lets it sit naturally after the
-// content on tall ones. Self-contained chrome — depends on no stylesheet.
+// content on tall ones. Self-contained chrome – depends on no stylesheet.
 export function MadeWithConsort() {
   return (
     <footer

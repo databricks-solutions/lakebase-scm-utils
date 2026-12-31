@@ -15,9 +15,9 @@ const ROOT = join(process.cwd(), "..");
 // Resiliency: the ports are env-driven (E2E_BACKEND_PORT / E2E_CLIENT_PORT).
 // run-tests.sh and CI pre-allocate FREE ports (scripts/port-utils.sh) and hand them
 // in via those vars, so a stale server left on 8000/5173 by a prior run never makes
-// webServer hard-fail with "port already used". When NOTHING hands them in — a direct
+// webServer hard-fail with "port already used". When NOTHING hands them in – a direct
 // `npx playwright test` (e.g. the build driver running a targeted spec, not through
-// run-tests.sh) — resolve a free port HERE the SAME way, by sourcing that one shared
+// run-tests.sh) – resolve a free port HERE the SAME way, by sourcing that one shared
 // free_port helper, so a direct run is just as collision-proof and never defaults onto
 // a busy :8000 / :5173. One free-port owner (port-utils.sh), two entry points. The Vite
 // proxy is pointed at the resolved backend port via VITE_PROXY_TARGET so /api + /health
@@ -43,7 +43,7 @@ function resolvePort(envVar: string, fallback: number): string {
   // Playwright evaluates this config in the main process AND re-evaluates it in each test
   // worker. Without this, a worker re-runs resolvePort with E2E_CLIENT_PORT still unset, finds
   // the port the main process picked (e.g. 5173) now TAKEN by the Vite webServer, allocates a
-  // DIFFERENT free port (5174), and points `baseURL` at 5174 where nothing listens — so the
+  // DIFFERENT free port (5174), and points `baseURL` at 5174 where nothing listens – so the
   // browser specs fail "not reachable" even though the app is healthy on the real port. Workers
   // are spawned AFTER the main-process config load and inherit its process.env, so recording the
   // resolution here makes every worker read it back via `fromEnv` above: resolve once, share it.
@@ -54,7 +54,7 @@ const BACKEND_PORT = resolvePort("E2E_BACKEND_PORT", 8000);
 const CLIENT_PORT = resolvePort("E2E_CLIENT_PORT", 5173);
 // Use 127.0.0.1, NOT localhost, and bind both servers to it (below). `localhost`
 // is ambiguous: on macOS it resolves to IPv6 ::1 first, but uvicorn binds IPv4
-// 127.0.0.1 only (its default) and Vite's dev server is likewise IPv4 — so a
+// 127.0.0.1 only (its default) and Vite's dev server is likewise IPv4 – so a
 // Playwright webServer readiness poll of the localhost /health URL stalls on ::1
 // where nothing listens and fails "not reachable after 60s" even though the app
 // is healthy on IPv4. Pinning 127.0.0.1 end-to-end (poll URL, baseURL, proxy
@@ -122,12 +122,12 @@ export default defineConfig({
       url: backend.url,
       cwd: "..",
       // Reuse the backend ONLY when the deploy-verify harness has ALREADY served a migrated
-      // app for this port — it signals that by exporting BASE_URL (deploy.ts migrates the
+      // app for this port – it signals that by exporting BASE_URL (deploy.ts migrates the
       // branch to head, THEN serves; reusing that app is safe and avoids a port collision with
-      // the already-running server — the failure this fixes: reuse:false made Playwright try to
+      // the already-running server – the failure this fixes: reuse:false made Playwright try to
       // boot its OWN uvicorn on the served port and die with "address already in use" before any
-      // spec ran). When BASE_URL is UNSET — the build honest-GREEN verify AND CI, where nothing
-      // pre-serves — stay false so Playwright boots + MIGRATES its own backend: a server started
+      // spec ran). When BASE_URL is UNSET – the build honest-GREEN verify AND CI, where nothing
+      // pre-serves – stay false so Playwright boots + MIGRATES its own backend: a server started
       // before a later story's migration serves a STALE schema (GET succeeds against the old
       // table; a write to the new table 500s), and reuse would skip the `alembic upgrade head`
       // above. That is the false-GREEN this guards, so it MUST stay false off the deploy path.

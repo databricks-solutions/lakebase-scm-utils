@@ -1,12 +1,12 @@
 // Consort per-test "green as it runs" reporter for Playwright.
 //
 // Appends one line to `.consort/test-run.jsonl` as each test tagged `@T<id>` in its title finishes,
-// so the dashboard tails it and lights that test live — even under story cadence (one whole-suite
+// so the dashboard tails it and lights that test live – even under story cadence (one whole-suite
 // run), where otherwise every test would appear to flip at once. The `file` disambiguates a reused
 // test id across features (F1 and F2 may both carry a T37); the dashboard keys by (scenario_file + id).
 //
 // The shared, framework-agnostic capture writers (emitTestRun / emitTableSnapshot /
-// captureTablesFromRoute / findConsortDir) live in `./consort-capture` — this file is the ONLY one
+// captureTablesFromRoute / findConsortDir) live in `./consort-capture` – this file is the ONLY one
 // that imports `@playwright/test/reporter`, so the Vitest/client compile never pulls in Playwright.
 // Re-exported here for back-compat with importers that still reach through this module.
 //
@@ -29,7 +29,7 @@ export default class ConsortTestReporter implements Reporter {
   }
 
   // Emit `running` the moment a tagged spec starts, so the dashboard shows it in-flight (amber)
-  // before it resolves — the dashboard's last-write-wins reduce makes running -> green compose.
+  // before it resolves – the dashboard's last-write-wins reduce makes running -> green compose.
   onTestBegin(test: TestCase): void {
     const id = TEST_ID.exec(test.title)?.[1];
     if (id) emitTestRun(id, "running", test.location?.file ?? "", "client");

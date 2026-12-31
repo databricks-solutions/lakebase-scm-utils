@@ -212,18 +212,18 @@ fi
 
 # NOTE: a per-cycle client AC-scope (vitest -t / playwright --grep from SFTDD_TEST_IDS) was tried and
 # REVERTED (live-proven harmful, 2026-10-24): scoping the per-cycle client pass to the current AC's
-# @T specs stops the FULL client suite from running per cycle, which is what detects SUPERSESSION — a
+# @T specs stops the FULL client suite from running per cycle, which is what detects SUPERSESSION – a
 # prior test asserting an element the current story removed (e.g. S2 split the combined
 # `tracking-not-tracked` cell into batch/serial). Without that in-cycle RED the driver never refactors
 # the superseded test, so it surfaces LATER as a deploy-verify HALT instead of a smooth in-cycle
 # refactor. The client Vitest is cheap (jsdom) and the expensive Playwright E2E is already cost-gated
-# by cycle layer below, so the full per-cycle client run stays — it is load-bearing, not waste.
+# by cycle layer below, so the full per-cycle client run stays – it is load-bearing, not waste.
 #
-# EXCEPTION — #2 parallel-lane scope (gated): in a SCOPED-LANE drive (CONSORT_SCOPE_AC set, i.e. a
+# EXCEPTION – #2 parallel-lane scope (gated): in a SCOPED-LANE drive (CONSORT_SCOPE_AC set, i.e. a
 # parallel per-AC lane / the contract story's serial-first AC), the cross-story supersession is owned by
 # the DETERMINISTIC hoist sweep, NOT by this reactive full-client-run. So there the client pass is scoped
 # to THIS AC's @T specs (it must not re-run the cross-story suite + re-trigger supersession wave-by-wave
-# on the lanes' critical path). FLEET drives (no CONSORT_SCOPE_AC) are UNCHANGED — full client suite,
+# on the lanes' critical path). FLEET drives (no CONSORT_SCOPE_AC) are UNCHANGED – full client suite,
 # supersession detection intact. The gate is what makes the reverted scope safe to re-introduce here.
 SFTDD_CLIENT_GREP=""
 if [ -n "${CONSORT_SCOPE_AC:-}" ] && [ -n "${SFTDD_TEST_IDS:-}" ]; then
@@ -260,7 +260,7 @@ if [ "$#" -eq 0 ] && [ -f "$REPO_ROOT/client/package.json" ]; then
   # Strict typecheck BEFORE the tests, matching CI. CI builds the client with
   # `tsc --noEmit && vite build` (strict), but the local test lanes run vitest +
   # Playwright against the Vite dev server, which does NOT strict-typecheck the whole
-  # app — so a cross-story type regression (a later story making a field REQUIRED,
+  # app – so a cross-story type regression (a later story making a field REQUIRED,
   # breaking an earlier story's construction of that type) passed the local honest-GREEN
   # + deploy feature-verify and was caught ONLY by CI, after promote. Run the SAME strict
   # typecheck here so local GREEN matches CI. `--if-present` no-ops on an older scaffold
@@ -406,7 +406,7 @@ elif [ "$#" -eq 0 ] && [ -d "$REPO_ROOT/client/tests/e2e" ] \
     fi
     # #7 within-cycle reap: Playwright's webServer SHOULD self-tear-down, but a killed/detached run
     # leaves a uvicorn (+ vite) on the E2E ports that otherwise lingers until the NEXT cycle's
-    # scan-reaper — so a heavy-E2E cycle's repeated runs pile up. Reap them here, right after the run.
+    # scan-reaper – so a heavy-E2E cycle's repeated runs pile up. Reap them here, right after the run.
     # NEVER when BASE_URL is set (the deploy gate owns that server, same guard as ensure_local_e2e_ports).
     if [ -z "${BASE_URL:-}" ] && command -v lsof >/dev/null 2>&1; then
       for p in "${E2E_BACKEND_PORT:-}" "${E2E_CLIENT_PORT:-}"; do

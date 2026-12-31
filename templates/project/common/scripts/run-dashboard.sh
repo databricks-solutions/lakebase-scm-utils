@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open the Consort dashboard on THIS project, so a human can watch the drive unfold
 # (roles, gates, turn transcripts, test counts) in the browser. It reads the project's
-# local .consort/ straight off disk — no git, no remote — and uses whatever kit is
+# local .consort/ straight off disk – no git, no remote – and uses whatever kit is
 # deployed locally (the prebuilt bundle the installed kit ships, or `next dev` from a
 # dev-clone kit). Ctrl-C to stop.
 #
@@ -9,7 +9,7 @@
 #   PORT   override the listen port (default 3000; bumped off any busy port)
 #
 # Thin wrapper: the kit owns the launch logic (consort-dashboard), and `lk` resolves the
-# locally-deployed kit the same way every other kit call does — this never re-implements
+# locally-deployed kit the same way every other kit call does – this never re-implements
 # that resolution.
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -72,7 +72,7 @@ describe("lakebase-project – error wrapping", () => {
 // current_state, so PRESENCE (get-project finds it) is the provisioning signal:
 // assertCreatedProjectReady throws on ABSENCE (the silent failure) and tolerates
 // an absent/unknown state on a present project (requiring "READY" false-failed
-// every create — the v0.2.37 regression this now guards against).
+// every create – the v0.2.37 regression this now guards against).
 describe("assertCreatedProjectReady – fail-closed provisioning verification", () => {
   it("returns the project info when get-project reports READY", () => {
     const info = assertCreatedProjectReady(

@@ -34,8 +34,8 @@ describe("scaffold output contract: alembic env.py", () => {
 
 describe("scaffold output contract: substrate-bin resolution via ./scripts/lk", () => {
   // Regression net for the node_modules/.bin trap (2026-09-17): five scripts
-  // resolved the substrate via `$WORK_TREE/node_modules/.bin/lakebase-branch` —
-  // a path this layout (no root package.json) never creates — and on the miss
+  // resolved the substrate via `$WORK_TREE/node_modules/.bin/lakebase-branch` –
+  // a path this layout (no root package.json) never creates – and on the miss
   // printed "Run 'npm install'", sending users to npm at a root with no
   // package.json (ENOENT). All substrate resolution now routes through
   // ./scripts/lk via the shared resolve-scm-bin.sh helper.
@@ -112,7 +112,7 @@ describe("scaffold output contract: npm-lock proxy scrub (off-network install)",
     // Every lockfile-install site in run-tests.sh (client Vitest, client E2E, root) is guarded by a
     // scrub, so no install path can fetch un-scrubbed proxy URLs. 3 sites -> 3 scrubs -> 3 `npm ci`.
     const tests = readTemplate("common/scripts/run-tests.sh");
-    // The actual invocation (with its lockfile arg), one per site — not the `command -v` guard.
+    // The actual invocation (with its lockfile arg), one per site – not the `command -v` guard.
     expect((tests.match(/scrub_npm_proxy_lock "\$REPO_ROOT/g) ?? []).length).toBe(3);
     expect((tests.match(/npm ci --include=dev/g) ?? []).length).toBe(3);
   });

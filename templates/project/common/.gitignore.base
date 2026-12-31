@@ -38,7 +38,7 @@ application-local.properties
 .consort/cycles/
 .consort/experiments/
 .consort/pipeline.json
-# NOTE: the PER-FEATURE ledger .consort/features/<id>/pipeline.json is deliberately NOT ignored —
+# NOTE: the PER-FEATURE ledger .consort/features/<id>/pipeline.json is deliberately NOT ignored –
 # it is the durable per-story pipeline state (persisted on the feature branch so it survives across
 # sessions). Ignoring it lost the ledger. A promotion-merge conflict on it is resolved at the MERGE
 # layer (scm-merge reconciles it to the run side), never by untracking it.

@@ -40,7 +40,7 @@ describe("deployLanguageProject – python path (static copy)", () => {
   it("scaffolds a `make run` that honors the deploy-injected $PORT (not a hardcoded :8000)", async () => {
     // Regression (pm22): the run target used to be `uvicorn app.main:app` with NO --port,
     // so uvicorn always bound its default :8000 and IGNORED the $PORT the deploy/verify
-    // injects when it relocates off a busy port — nothing listened on the relocated port
+    // injects when it relocates off a busy port – nothing listened on the relocated port
     // (:8001, because :8000 was squatted by a neighbor project) → "not reachable after 60s".
     // The deploy-targets.yaml contract requires `run` to bind $PORT; the app is otherwise
     // healthy. It also binds 127.0.0.1 to match the base_url (no localhost->::1 stall).

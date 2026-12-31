@@ -3,7 +3,7 @@
 //
 // Regression: these two files shipped in templates/project/common/ from v0.3.4
 // but NO scaffold step copied them to the project root, so every React scaffold
-// was born with dangling imports — client/vite.config.ts wires
+// was born with dangling imports – client/vite.config.ts wires
 // setupFiles+reporter that import `../../consort-capture` / `../consort-capture`,
 // and client/playwright.config.ts names `../consort-test-reporter.ts`. Without
 // the pair at the root `vitest run` can't start and Playwright can't load (the
@@ -66,7 +66,7 @@ describe("deployTestCaptureRoot", () => {
   });
 
   it("deploys the pair so consort-test-reporter's `./consort-capture` import resolves", () => {
-    // consort-test-reporter.ts imports from "./consort-capture" — the two files
+    // consort-test-reporter.ts imports from "./consort-capture" – the two files
     // are a pair and must land side-by-side at the root.
     const target = mkTarget();
     deployTestCaptureRoot(target, { templatesDir: TEMPLATES });
@@ -77,7 +77,7 @@ describe("deployTestCaptureRoot", () => {
 
   it("satisfies the client test surface's reach-up imports (../ and ../../consort-capture)", () => {
     // Deploy the client AND the root capture pair into the same target, then
-    // confirm every root path the client references now exists — the exact
+    // confirm every root path the client references now exists – the exact
     // wiring that was dangling before the deploy step was added.
     const target = mkTarget();
     deployClientProject(target, "demoapp", { templatesDir: TEMPLATES });

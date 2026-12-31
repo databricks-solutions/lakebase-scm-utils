@@ -46,7 +46,7 @@ export interface WaitCiArgs {
   /**
    * Grace window for a run to START (transition QUEUED -> IN_PROGRESS), milliseconds. If CI is still
    * pending AND every check is still QUEUED (none ever started) past this window, no runner picked the
-   * run up — almost always a self-hosted runner that is offline. Fail FAST with an actionable
+   * run up – almost always a self-hosted runner that is offline. Fail FAST with an actionable
    * diagnosis rather than dead-waiting the full timeoutMs on a run that can never advance (mirrors the
    * conflicting-PR fast-fail). A GitHub-hosted run, or a self-hosted run with an online idle runner,
    * starts within seconds, so the default is generous enough to never false-trip those. Default: 3 min.
@@ -91,7 +91,7 @@ const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_POLL_MS = 30 * 1000;
 const DEFAULT_RUNNER_GRACE_MS = 3 * 60 * 1000;
 
-/** A check-run that has left the QUEUED state — a runner has picked it up (or it already finished). */
+/** A check-run that has left the QUEUED state – a runner has picked it up (or it already finished). */
 function hasStarted(check: { status?: string; conclusion?: string }): boolean {
   const s = (check.status ?? "").toUpperCase();
   const c = (check.conclusion ?? "").toUpperCase();
@@ -179,7 +179,7 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
         return { done: true, value: lastPr };
       }
       // A CONFLICTING PR (merge conflict with base) has no mergeable ref, so GitHub never
-      // dispatches the `pull_request` workflow — CI stays at 0 runs forever. Detect it and
+      // dispatches the `pull_request` workflow – CI stays at 0 runs forever. Detect it and
       // surface at once (resolve + re-push re-triggers), rather than spinning to the timeout
       // on a `pending` that can never advance. Guard on `mergeableState==="dirty"` AND no
       // checks yet, so a transient null/unknown while GitHub computes mergeability doesn't
@@ -225,7 +225,7 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
       }
       // Fast-fail a run NO RUNNER picks up. Once checks exist, latch everStarted the moment any leaves
       // QUEUED. If, past the grace window, checks exist but NONE ever started, the run is stuck QUEUED
-      // with no available runner (overwhelmingly a self-hosted runner that is offline) — it can never
+      // with no available runner (overwhelmingly a self-hosted runner that is offline) – it can never
       // advance, so surface at once with the fix instead of spinning to the full timeout. (A run that
       // started then stalled keeps everStarted=true and rides to the timeout as a genuine CI hang.)
       if (lastPr.checks.some(hasStarted)) everStarted = true;
@@ -255,7 +255,7 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
           );
         }
         throw new ScmWaitCiError(
-          `CI for PR ${lastPr.url} has been QUEUED for ${Math.round((now().getTime() - startedAt) / 1000)}s with no runner picking it up — the check(s) [${queued}] never started. ` +
+          `CI for PR ${lastPr.url} has been QUEUED for ${Math.round((now().getTime() - startedAt) / 1000)}s with no runner picking it up – the check(s) [${queued}] never started. ` +
             `This almost always means the repo's self-hosted CI runner is OFFLINE. Verify with: ` +
             `gh api repos/<owner>/<repo>/actions/runners (look for status:"online"); for a Lakebase scaffold, start it with ` +
             `\`( cd ~/.lakebase/runners/<project> && nohup ./run.sh >/dev/null 2>&1 & )\`. Then re-run wait-ci.`,

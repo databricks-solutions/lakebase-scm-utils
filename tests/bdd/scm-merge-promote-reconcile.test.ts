@@ -1,6 +1,6 @@
 // reconcilePromoteRunState clears a promotion-merge conflict that is ONLY the per-feature
-// pipeline.json ledger — by merging the base into the PR head and keeping the ledger at the RUN
-// (head) side — so the PR goes mergeable WITHOUT untracking the ledger (it stays the durable,
+// pipeline.json ledger – by merging the base into the PR head and keeping the ledger at the RUN
+// (head) side – so the PR goes mergeable WITHOUT untracking the ledger (it stays the durable,
 // tracked run-state). A conflict on any non-ledger path must surface, not auto-resolve.
 
 import { describe, it, expect, afterEach } from "vitest";
@@ -60,7 +60,7 @@ describe("reconcilePromoteRunState", () => {
   it("aborts and surfaces when a NON-ledger path also conflicts (real divergence isn't auto-resolved)", async () => {
     const work = fixture({ divergeLedger: true, divergeApp: true });
     await expect(reconcilePromoteRunState(work, "staging")).rejects.toMatchObject({ code: "promote-conflict" });
-    // The merge was aborted — tree clean, no half-merge left behind.
+    // The merge was aborted – tree clean, no half-merge left behind.
     expect(git(work, ["status", "--porcelain"])).toBe("");
   });
 

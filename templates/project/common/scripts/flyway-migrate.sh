@@ -69,7 +69,7 @@ elif [ -f "$REPO_ROOT/requirements.txt" ] || [ -f "$REPO_ROOT/pyproject.toml" ];
   # explicit DATABASE_URL), mint a FRESH short-lived credential via the kit's get-connection seam and
   # export it so alembic connects to the BRANCH. If the mint fails (expired auth, revoked grant, missing
   # branch) do NOT fall through: alembic would otherwise resolve no Lakebase URL and SQLAlchemy would try
-  # its localhost:5432 default, dying "connection refused" — a cryptic error that MASKS the real cause
+  # its localhost:5432 default, dying "connection refused" – a cryptic error that MASKS the real cause
   # (the auth/DSN-mint failure). Fail LOUDLY with the actual error + the re-auth hint instead.
   if [ -z "${DATABASE_URL:-}" ] && [ -x "$SCRIPT_DIR/lk" ] \
       && [ -n "${LAKEBASE_PROJECT_ID:-}" ] && [ -n "${LAKEBASE_BRANCH_ID:-}" ]; then

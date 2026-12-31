@@ -68,7 +68,7 @@ export interface PushInitialArgs {
   /**
    * Total push attempts (>= 1). Default 1 (preserves commitAndPush's behavior).
    * The create flow passes 2: the FIRST push fires the project's pre-push hook,
-   * which triggers the one-time cold download of the Consort toolkit — that race
+   * which triggers the one-time cold download of the Consort toolkit – that race
    * can fail the push, but the toolkit is CACHED afterward, so a single retry then
    * sails through (the cold-download incident). A `workflow`-scope rejection is a
    * real auth gap, never retried.

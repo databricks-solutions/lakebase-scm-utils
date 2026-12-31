@@ -5,7 +5,7 @@ import { join } from "node:path";
 // The scaffolded run-tests.sh gives an ephemeral verify child a CI-faithful baseline. CI migrates a
 // fresh branch FROM BASE, so rows a migration seeds (an op.bulk_insert roster) ARE present there. Seen
 // in a replay: the old baseline TRUNCATED every app table but kept alembic_version, so
-// the following `alembic upgrade head` was a no-op and the seeded `people` roster stayed empty — every
+// the following `alembic upgrade head` was a no-op and the seeded `people` roster stayed empty – every
 // test needing a person failed on a correct app (3 GREEN-verify halts). The baseline must RESET the
 // schema so `upgrade head` rebuilds it from base, seeds included.
 const TEMPLATE = join(__dirname, "..", "..", "templates", "project", "common", "scripts", "run-tests.sh");

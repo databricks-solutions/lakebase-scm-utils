@@ -46,7 +46,7 @@ _POOL_RECYCLE_SECONDS = 30 * 60
 # a later schema operation (ALTER / DROP) blocks on it indefinitely. A web request's
 # transaction is short, so 60s is far above normal and only ever fires on a wedged
 # session. Overridable via LAKEBASE_APP_IDLE_TX_TIMEOUT (e.g. "0" to disable). It is
-# NOT a statement timeout — an actively running migration statement is never cut.
+# NOT a statement timeout – an actively running migration statement is never cut.
 _IDLE_TX_TIMEOUT = os.getenv("LAKEBASE_APP_IDLE_TX_TIMEOUT", "60s")
 
 
@@ -145,7 +145,7 @@ class Base(DeclarativeBase):
 
 
 # The request-scoped session DEPENDENCY (`get_session`) lives in the repository layer,
-# at `app/repositories/session.py` — NOT here. This module is pure infrastructure (engine,
+# at `app/repositories/session.py` – NOT here. This module is pure infrastructure (engine,
 # SessionLocal, Base); keeping the per-request session door out of it is what lets a
 # service-backed feature's boundary stay off infrastructure (the layering contract). A route
 # that needs a session depends on the session a SERVICE exposes (sourced from the repository

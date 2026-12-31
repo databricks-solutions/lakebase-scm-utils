@@ -287,7 +287,7 @@ describe("checkGitHubWorkflowScope (fail-fast before the scaffold's final push)"
     expect(res.reason).toMatch(/workflow/);
   });
 
-  it("passes (best-effort) when scopes are not visible — a fine-grained / App token (granted null)", async () => {
+  it("passes (best-effort) when scopes are not visible – a fine-grained / App token (granted null)", async () => {
     const res = await checkGitHubWorkflowScope(async () => ({ granted: null, missing: [] }));
     expect(res.ok).toBe(true);
   });
@@ -342,7 +342,7 @@ describe("checkGitHubPreflight (B: account + scopes + name, fail-fast before cre
     expect(r.reason).toMatch(/gh auth refresh/);
   });
 
-  it("B2: a missing ADVISORY scope (delete_repo) only WARNS — rollback repo-delete unavailable, not a block", async () => {
+  it("B2: a missing ADVISORY scope (delete_repo) only WARNS – rollback repo-delete unavailable, not a block", async () => {
     const r = await ok({ scopes: async () => ({ granted: ["repo", "workflow"], missing: ["delete_repo"] }) });
     expect(r.ok).toBe(true);
     expect(r.warnings.join("\n")).toMatch(/delete_repo.*rollback|rollback.*delete_repo/i);

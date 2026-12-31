@@ -253,7 +253,7 @@ async function checkPrereq(
     const floor = spec.minMinor != null ? `${spec.minMajor}.${spec.minMinor}` : `${spec.minMajor}`;
     if (!version) {
       // Present but no version could be parsed (empty / garbled output). Do NOT
-      // fall through to "ok" — that fails OPEN and lets any version past the floor.
+      // fall through to "ok" – that fails OPEN and lets any version past the floor.
       // Fail closed: warn that the floor is unverified, with the remediation hint.
       return {
         name: spec.name,

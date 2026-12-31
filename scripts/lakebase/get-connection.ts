@@ -53,7 +53,7 @@ function sanitizeApplicationName(raw: string): string {
 
 export function connectionApplicationName(): string {
   // Precedence: a consumer's generic self-brand > Consort back-compat > scm-utils default.
-  // A NEW consumer just sets LAKEBASE_SCM_CLIENT="<brand>/<version>" — no scm-utils change needed.
+  // A NEW consumer just sets LAKEBASE_SCM_CLIENT="<brand>/<version>" – no scm-utils change needed.
   const client = process.env[SCM_CLIENT_ENV]?.trim();
   if (client) return sanitizeApplicationName(client);
   const consortVersion = process.env[CONSORT_VERSION_ENV]?.trim();

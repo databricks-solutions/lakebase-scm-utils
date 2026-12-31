@@ -7,7 +7,7 @@
 // the gitignore-base marker file; tests can override with `templatesDir`.
 //
 // ════════════════════════════════════════════════════════════════════════════════════════════════
-//  SCAFFOLD ↔ UPGRADE SURFACE CONTRACT — READ THIS WHEN YOU ADD OR CHANGE A SCAFFOLD FILE
+//  SCAFFOLD ↔ UPGRADE SURFACE CONTRACT – READ THIS WHEN YOU ADD OR CHANGE A SCAFFOLD FILE
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  Scaffolding (this module + scaffold-language.ts, driven by create-project.ts) only runs ONCE, at
 //  project creation. EXISTING projects get new/changed files ONLY via `consort-upgrade`
@@ -18,12 +18,12 @@
 //
 //  SO: every time you add a file under templates/project/ or a deploy step here, CLASSIFY it and act:
 //
-//    • PROJECT-OWNED  — the user edits it after scaffold (app/main.py, app/models.py, app/routes,
+//    • PROJECT-OWNED  – the user edits it after scaffold (app/main.py, app/models.py, app/routes,
 //                       client/src/**, tests/test_app.py, config like .env.example, deploy-targets.yaml).
 //                       Scaffold deploys it as a STARTING POINT. refreshSurface must NOT overwrite it.
 //                       → Nothing more to do. Do NOT add it to refreshSurface.
 //
-//    • KIT-OWNED      — generated/instrumentation/plumbing CODE the user must NOT hand-edit and that
+//    • KIT-OWNED      – generated/instrumentation/plumbing CODE the user must NOT hand-edit and that
 //                       must track the kit (scripts/**, .github/workflows/**, the per-test
 //                       instrumentation family below, substrate plumbing). A fix here is worthless to
 //                       existing projects unless it is force-refreshed on upgrade.
@@ -31,7 +31,7 @@
 //                         a BDD assertion (consort tests/bdd/upgrade-*.test.ts) that upgrade brings it
 //                         forward, so this contract is enforced by a test, not by memory.
 //
-//  Kit-owned per-test INSTRUMENTATION family (all of these are refreshed on upgrade — keep in lockstep):
+//  Kit-owned per-test INSTRUMENTATION family (all of these are refreshed on upgrade – keep in lockstep):
 //    - common/consort-capture.ts                  (root; table-snapshot capture)
 //    - common/consort-test-reporter.ts            (root; Playwright per-test reporter)
 //    - common/tests/e2e/conftest.py               (e2e readiness)

@@ -111,7 +111,7 @@ describe("resolveFeatureStartPoint", () => {
 
   it("prefers origin/<parent> when origin is AHEAD of the local ref (a promoted tier)", () => {
     // Local tier sits at c1; origin advanced to c2 (a promotion someone else pushed). The fork must
-    // take the promoted origin tip — matching the tier the paired Lakebase branch was cut from.
+    // take the promoted origin tip – matching the tier the paired Lakebase branch was cut from.
     git(seed, "checkout", "-q", "-b", "tierp", "main");
     commit(seed, "p1.txt", "P1", "promote: c1");
     git(seed, "push", "-q", "origin", "tierp"); // origin/tierp = c1

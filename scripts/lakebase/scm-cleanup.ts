@@ -1,11 +1,11 @@
-// Cleanup / destroy for a project's Lakebase SCM resources — the throwaway half
+// Cleanup / destroy for a project's Lakebase SCM resources – the throwaway half
 // of the scaffold/spike story. Safe by design: dry-run unless `apply`, tiers and
 // the default (trunk) branch are never deleted, idempotent, and every action is
 // reported (no summary-only success). See docs/design/cleanup-destroy-bin.md.
 //
 // Modes:
 //   list      classify branches (trunk / tiers / ephemeral); delete nothing.
-//   branches  delete the EPHEMERAL branches (feature/test/uat/perf/spike — the
+//   branches  delete the EPHEMERAL branches (feature/test/uat/perf/spike – the
 //             ones with a TTL / expireTime); tiers + trunk are protected.
 //   project   DESTROY the whole Lakebase project (all branches + the project),
 //             guarded by an explicit project-id confirmation.

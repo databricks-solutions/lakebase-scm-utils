@@ -3,9 +3,9 @@
 //   - park    (scm-park-feature):    free the claim but KEEP the paired branch, so the feature can
 //                                     be resumed later (a re-claim reuses the existing branch as-is).
 //
-// Both share the exact same preamble — read state, require feature-claimed, require the claim's
+// Both share the exact same preamble – read state, require feature-claimed, require the claim's
 // invariants, refuse a dirty tree (switching HEAD or deleting the branch would strand uncommitted
-// work) unless --force, then switch HEAD off the feature branch — and the exact same tail: reset the
+// work) unless --force, then switch HEAD off the feature branch – and the exact same tail: reset the
 // workflow-state row to a bare scaffold-complete. The ONLY difference is whether the paired branch is
 // deleted in between. Factored here so the two commands cannot drift (DRY); each command owns only its
 // middle step and its own CLI surface.
@@ -114,7 +114,7 @@ export async function prepareClaimRelease(
 
   // Switch HEAD off the feature branch first: abandon needs it so the local git branch can be
   // deleted (delete skips a checked-out branch); park needs it so the tree sits on the tier, ready
-  // for the next claim. Best-effort — a checkout failure is a warning, not a hard stop.
+  // for the next claim. Best-effort – a checkout failure is a warning, not a hard stop.
   const headBranch = await getCurrentBranch({ cwd: args.projectDir });
   if (headBranch === current.branch) {
     try {

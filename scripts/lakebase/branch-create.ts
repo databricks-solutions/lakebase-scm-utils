@@ -91,17 +91,17 @@ export interface CreateBranchArgs extends BranchLookupOpts {
   /**
    * Branch from an immutable SNAPSHOT instead of a source branch (the kit's
    * fast verify-branch provisioning: snapshot the committed schema once, then
-   * branch copy-on-write from it per cycle — no `alembic upgrade head` rebuild,
+   * branch copy-on-write from it per cycle – no `alembic upgrade head` rebuild,
    * and a FIXED point so the fork never goes stale). Accepts a bare snapshot id
    * or a full `projects/<p>/snapshots/<id>` path. Maps to `spec.source_snapshot`,
    * which the Lakebase API treats as mutually exclusive with source_branch /
-   * source_branch_time / source_branch_lsn — so when set, the parentBranch
+   * source_branch_time / source_branch_lsn – so when set, the parentBranch
    * resolution below is skipped entirely.
    */
   fromSnapshot?: string;
   /**
    * Point-in-time for a branch-from-branch create: an ISO-8601 timestamp.
-   * Maps to `spec.source_branch_time` — branch the source branch AS OF this
+   * Maps to `spec.source_branch_time` – branch the source branch AS OF this
    * time (PITR). Mutually exclusive with sourceBranchLsn and with fromSnapshot.
    */
   sourceBranchTime?: string;
@@ -113,7 +113,7 @@ export interface CreateBranchArgs extends BranchLookupOpts {
   sourceBranchLsn?: string;
 }
 
-/** The create-branch request `spec` — one source group (source_branch [+time|+lsn]
+/** The create-branch request `spec` – one source group (source_branch [+time|+lsn]
  *  OR source_snapshot) plus exactly one expiration (no_expiry | ttl). */
 interface BranchSpec {
   source_branch?: string;
@@ -273,7 +273,7 @@ export async function createBranch(args: CreateBranchArgs): Promise<LakebaseBran
   }
   const specObj: BranchSpec = { source_branch: sourceBranchPath };
   // PITR: pin the source branch at a timestamp or LSN (source_branch_time /
-  // source_branch_lsn) — e.g. branch the higher env AS OF the committed-schema point.
+  // source_branch_lsn) – e.g. branch the higher env AS OF the committed-schema point.
   if (args.sourceBranchTime) specObj.source_branch_time = args.sourceBranchTime;
   else if (args.sourceBranchLsn) specObj.source_branch_lsn = args.sourceBranchLsn;
   // Expiration policy: ttl wins if set; otherwise default to no_expiry: true.

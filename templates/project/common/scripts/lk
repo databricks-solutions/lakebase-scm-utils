@@ -133,7 +133,7 @@ resolve_pkg() {
         tail -c "+$((last + 1))" "$npmlog" | sed 's/^/lk: /' >&2   # forward the real npm progress
         last="$cur"
       else
-        echo "lk: … still installing the Consort TOOLKIT itself (the kit — one-time per version, cached + reused across projects) ($(( $(date +%s) - start ))s elapsed)…" >&2
+        echo "lk: … still installing the Consort TOOLKIT itself (the kit – one-time per version, cached + reused across projects) ($(( $(date +%s) - start ))s elapsed)…" >&2
       fi
     done
     # Flush any final lines npm wrote between the last poll and exit, then drop the
@@ -305,7 +305,7 @@ for _a in "$@"; do case "$_a" in -h|--help) help_req=1; break ;; esac; done
 [ "$help_req" -eq 1 ] && export LK_NO_INSTALL=1
 slug="$(pkg_for_bin "$bin")"
 # Capture the status with `|| rc=$?` so `set -e` does NOT abort on resolve_pkg's
-# non-zero returns (notably 97 = cold cache under LK_NO_INSTALL / a help request) —
+# non-zero returns (notably 97 = cold cache under LK_NO_INSTALL / a help request) –
 # a bare `resolve_pkg …; rc=$?` exits before rc is ever read.
 rc=0; resolve_pkg "$slug" run || rc=$?
 if [ "$rc" -eq 97 ]; then

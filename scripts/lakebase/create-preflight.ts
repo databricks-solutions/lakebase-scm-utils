@@ -121,12 +121,12 @@ type ScopeProbe = () => Promise<{ granted: string[] | null; missing: string[] }>
  * W-workflow-scope: preflight the GitHub token's `workflow` OAuth scope BEFORE
  * any repo / Lakebase project is created. The scaffold's FINAL push commits
  * `.github/workflows/*`, which GitHub REJECTS unless the token carries
- * `workflow` — without this, that rejection only surfaces at the very end,
+ * `workflow` – without this, that rejection only surfaces at the very end,
  * after all the provisioning, forcing a full rollback. Gating the ONE scope the
  * push needs here turns that into an immediate, actionable failure.
  *
  * Non-blocking in two cases (ok:true): a token that exposes NO OAuth scopes
- * (fine-grained PAT / GitHub App token — `granted` null; its workflow
+ * (fine-grained PAT / GitHub App token – `granted` null; its workflow
  * permission isn't visible this way, so we can't assert), and any probe error
  * (a genuinely bad/absent token surfaces clearly at repo creation, not here).
  */
@@ -172,14 +172,14 @@ export interface GitHubPreflightResult extends PreflightResult {
  * so a missing requisite fails in seconds with a fix instead of mid-create (where
  * it orphans partially-created artifacts). Supersedes the workflow-only check:
  *
- *   B1  active account   getCurrentUser() must resolve (a valid token) — else a
+ *   B1  active account   getCurrentUser() must resolve (a valid token) – else a
  *                        wrong/absent token otherwise 403s LATE at the push.
  *   B2  scope set        checkGitHubScopes([...hard, ...advisory]): a missing HARD
  *                        scope (repo/workflow) fails; a missing ADVISORY scope
  *                        (delete_repo) warns (rollback repo-delete unavailable);
  *                        granted null (fine-grained PAT / App) can't be asserted.
  *   B3  name availability  repoExists(owner/name) → fail before anything exists.
- *   B4  owner note       login != owner ⇒ creating under an org/other account —
+ *   B4  owner note       login != owner ⇒ creating under an org/other account –
  *                        surfaced (createRepo enforces the real org-create right).
  *
  * CONSERVATIVE: hard-fails ONLY on the clear blockers (invalid token, missing
@@ -195,7 +195,7 @@ export async function checkGitHubPreflight(input: GitHubPreflightInput): Promise
   const scopesProbe = input.scopes ?? ((req: readonly string[]) => checkGitHubScopes(req));
   const repoExistsProbe = input.repoExists ?? repoExists;
 
-  // B1: active account — a valid token. Hard blocker; nothing downstream works without it.
+  // B1: active account – a valid token. Hard blocker; nothing downstream works without it.
   let activeUser: string;
   try {
     activeUser = await currentUserProbe();
@@ -210,7 +210,7 @@ export async function checkGitHubPreflight(input: GitHubPreflightInput): Promise
   }
 
   // B4 (note): a login different from the owner means an org (or another account).
-  // Not a hard block — createRepo surfaces the real org-create permission — but
+  // Not a hard block – createRepo surfaces the real org-create permission – but
   // surface it so a wrong active account is visible BEFORE the push's late 403.
   if (activeUser.toLowerCase() !== input.owner.toLowerCase()) {
     warnings.push(
@@ -219,7 +219,7 @@ export async function checkGitHubPreflight(input: GitHubPreflightInput): Promise
     );
   }
 
-  // B2: the full required scope set — not just `workflow`.
+  // B2: the full required scope set – not just `workflow`.
   try {
     const { granted, missing } = await scopesProbe([...hard, ...advisory]);
     if (granted !== null) {
@@ -237,7 +237,7 @@ export async function checkGitHubPreflight(input: GitHubPreflightInput): Promise
       }
       if (missingAdvisory.length > 0) {
         warnings.push(
-          `GitHub token missing the ${missingAdvisory.join(", ")} scope — automatic rollback of the repo on a failed ` +
+          `GitHub token missing the ${missingAdvisory.join(", ")} scope – automatic rollback of the repo on a failed ` +
             "create is unavailable (you would delete it by hand). Grant it with: gh auth refresh -h github.com -s delete_repo",
         );
       }
@@ -251,7 +251,7 @@ export async function checkGitHubPreflight(input: GitHubPreflightInput): Promise
     warnings.push("Could not read GitHub token scopes (probe error); skipping the scope pre-check.");
   }
 
-  // B3: name availability — fail before anything is created.
+  // B3: name availability – fail before anything is created.
   try {
     if (await repoExistsProbe(`${input.owner}/${input.repoName}`)) {
       return {
@@ -421,7 +421,7 @@ export interface CreateRollbackOptions {
  *
  * Unlike {@link withLakebaseRollback} (Lakebase project only), this undoes the
  * GitHub repo, the self-hosted runner, the local dir, AND the Lakebase project
- * together — so a genuine provisioning fault leaves a clean "name is free" state
+ * together – so a genuine provisioning fault leaves a clean "name is free" state
  * instead of orphaning three of the four artifacts (the exact 4-artifact manual
  * cleanup the cold-download incident caused). A step's own failure is captured +
  * reported, never thrown, so one stuck teardown can't block the others; a

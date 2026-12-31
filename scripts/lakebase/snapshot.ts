@@ -1,10 +1,10 @@
-// Lakebase SNAPSHOT primitives — the fast verify-branch substrate.
+// Lakebase SNAPSHOT primitives – the fast verify-branch substrate.
 //
 // A snapshot is an immutable point-in-time copy of a branch's data. Capture the
 // committed schema ONCE (create), then branch copy-on-write from it per verify
 // cycle (createBranch({ fromSnapshot })) instead of forking + `alembic upgrade
 // head` every time. Because the snapshot is a fixed point, the per-cycle branch
-// never goes stale. "Restore" is not an in-place op in Lakebase — you restore by
+// never goes stale. "Restore" is not an in-place op in Lakebase – you restore by
 // branching from the snapshot (see createBranch's fromSnapshot path).
 //
 // API (verified): POST .../snapshots?snapshot_id=<id> with spec.source_branch
@@ -36,7 +36,7 @@ export interface CreateSnapshotArgs {
   instance: string;
   /** Client-chosen snapshot id (becomes the resource leaf). */
   snapshot: string;
-  /** Branch to snapshot — bare leaf (e.g. "staging") or full path. */
+  /** Branch to snapshot – bare leaf (e.g. "staging") or full path. */
   sourceBranch: string;
   /** PITR: snapshot the branch AS OF this ISO timestamp (source_branch_time). */
   sourceBranchTime?: string;
@@ -49,13 +49,13 @@ export interface CreateSnapshotArgs {
   host?: string;
 }
 
-/** Build the create-snapshot `spec` (pure — unit-testable without the CLI). */
+/** Build the create-snapshot `spec` (pure – unit-testable without the CLI). */
 export function buildSnapshotSpec(args: CreateSnapshotArgs): SnapshotSpec {
   if (args.sourceBranchTime && args.sourceBranchLsn) {
-    throw new Error("sourceBranchTime and sourceBranchLsn are mutually exclusive — pass at most one point-in-time.");
+    throw new Error("sourceBranchTime and sourceBranchLsn are mutually exclusive – pass at most one point-in-time.");
   }
   if (args.ttl && args.noExpiry === true) {
-    throw new Error(`Cannot set both ttl ("${args.ttl}") and noExpiry: true — they are mutually exclusive.`);
+    throw new Error(`Cannot set both ttl ("${args.ttl}") and noExpiry: true – they are mutually exclusive.`);
   }
   const spec: SnapshotSpec = { source_branch: branchResource(args.instance, args.sourceBranch) };
   if (args.sourceBranchTime) spec.source_branch_time = args.sourceBranchTime;

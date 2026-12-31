@@ -1,8 +1,8 @@
-// Vitest global setup — boot a REAL backend for the component suite.
+// Vitest global setup – boot a REAL backend for the component suite.
 //
 // Kit principle: never mock when a real counterpart exists. Client component tests must hit the
 // REAL backend over the REAL `/api` boundary (which hits the real paired-branch DB), exactly like
-// production — the client never gets direct DB access. This mirrors `playwright.config.ts`'s backend
+// production – the client never gets direct DB access. This mirrors `playwright.config.ts`'s backend
 // webServer: migrate the branch, serve the app on a free 127.0.0.1 port, wait for health, and
 // publish the base URL to `.consort/.vitest-backend` for the fetch shim in `tests/setup.ts`. Torn
 // down after the run. Language-aware (python / node / java), same detection as the Playwright config.
@@ -19,7 +19,7 @@ const BASE_FILE = join(CONSORT_DIR, ".vitest-backend");
 
 // True iff the project has at least one component test (`*.test.tsx|ts` under client/src or
 // client/tests, excluding the Playwright `tests/e2e/` dir). When there are none, booting a backend
-// is pure waste and an avoidable failure surface — so the setup is a no-op (returns early). This is
+// is pure waste and an avoidable failure surface – so the setup is a no-op (returns early). This is
 // what keeps a component-less project (e.g. one whose UI is all Playwright E2E) from paying for, or
 // failing on, a backend boot it never uses.
 function hasComponentTests(): boolean {
@@ -91,8 +91,8 @@ export default async function setup(ctx?: { provide?: (k: string, v: unknown) =>
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const { shell, health } = backend(port);
-  // CAPTURE the backend's stdout+stderr (not stdio:"ignore") so a boot failure — an unauthorized/expired
-  // Lakebase token, a migration error, an app-import crash — is SURFACED in the thrown error instead of
+  // CAPTURE the backend's stdout+stderr (not stdio:"ignore") so a boot failure – an unauthorized/expired
+  // Lakebase token, a migration error, an app-import crash – is SURFACED in the thrown error instead of
   // swallowed into an undiagnosable "did not become healthy within 120s". The captured tail also carries
   // the real cause (e.g. an auth signature) into the vitest output -> the drive's verify summary, so the
   // orchestrator can classify an auth expiry (re-authenticate) rather than mislabel it a test regression.
@@ -132,7 +132,7 @@ export default async function setup(ctx?: { provide?: (k: string, v: unknown) =>
       /* backend not up yet */
     }
     // Fail FAST if the backend process died before becoming healthy (migration/import/crash), with its
-    // output — instead of waiting out the full 120s for a process that will never answer.
+    // output – instead of waiting out the full 120s for a process that will never answer.
     if (exited) {
       throw new Error(`vitest: backend exited (code ${exitedCode}) before becoming healthy at ${health}.${tail()}`);
     }

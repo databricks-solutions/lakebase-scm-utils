@@ -139,7 +139,7 @@ describe("cloneRepo", () => {
 
 // A2: the initial push is retriable (the first push fires the pre-push hook, which
 // triggers the one-time cold toolkit download that can race the push; the toolkit is
-// cached afterward, so one retry lands). All injected — no real git/network.
+// cached afterward, so one retry lands). All injected – no real git/network.
 describe("pushInitial (A2: retry the first push, surface a workflow-scope gap immediately)", () => {
   const nosleep = async () => {};
 
@@ -170,7 +170,7 @@ describe("pushInitial (A2: retry the first push, surface a workflow-scope gap im
     expect(calls).toBe(2);
   });
 
-  it("maps a `workflow`-scope rejection to WorkflowScopeError IMMEDIATELY — never retried", async () => {
+  it("maps a `workflow`-scope rejection to WorkflowScopeError IMMEDIATELY – never retried", async () => {
     let calls = 0;
     await expect(
       pushInitial({
@@ -183,7 +183,7 @@ describe("pushInitial (A2: retry the first push, surface a workflow-scope gap im
     expect(calls).toBe(1); // a real auth gap is not transient; no retry
   });
 
-  it("defaults to a single attempt (no retry) — preserves commitAndPush's behavior", async () => {
+  it("defaults to a single attempt (no retry) – preserves commitAndPush's behavior", async () => {
     let calls = 0;
     await expect(
       pushInitial({ projectDir: "/p", sleep: nosleep, run: async () => { calls += 1; throw new Error("x"); } }),
