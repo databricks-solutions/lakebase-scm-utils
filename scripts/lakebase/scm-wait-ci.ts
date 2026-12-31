@@ -9,7 +9,8 @@
 
 import { exec } from "../util/exec.js";
 import { syncWithParent, type ParentSyncOutcome } from "./parent-sync.js";
-import { getPullRequest, type PullRequestInfo } from "../github/pr.js";
+import { getPullRequest, requeueWorkflowRun, type PullRequestInfo } from "../github/pr.js";
+import { listRepoRunners } from "../github/runner.js";
 import { getOwnerRepo } from "../git/remote.js";
 import { pollUntil } from "../util/poll-until.js";
 import {
@@ -71,6 +72,11 @@ export interface WaitCiArgs {
   syncParent?: (a: { projectDir: string; parent: string }) => Promise<ParentSyncOutcome>;
   /** Inject for tests: push the feature branch (default `git push origin <branch>`). */
   pushBranch?: (a: { projectDir: string; branch: string }) => Promise<void>;
+  /** Inject for tests: the repo's self-hosted runners right now (default: the GitHub runners API):
+   *  an online idle one ("idle"), online but all busy ("busy"), or none online ("offline"). */
+  runnerAvailability?: (ownerRepo: string) => Promise<RunnerAvailability>;
+  /** Inject for tests: cancel + re-run a stuck run by its Actions run URL (default requeueWorkflowRun). */
+  requeueRun?: (runUrl: string) => Promise<void>;
 }
 
 export interface WaitCiResult {
@@ -137,6 +143,13 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
   // push (the synchronize event dispatches CI), then keep waiting on the new run.
   let synced = false;
   let syncError: string | undefined;
+  // A run queued while the runner was offline stays QUEUED after the runner returns (GitHub does not
+  // hand it over). When the checks never start: an idle runner online means the run is stale, so
+  // re-queue it once and keep waiting; every runner busy means it is waiting its turn (keep waiting);
+  // no runner online, or a re-queued run that still never starts on an idle runner, is no-runner.
+  let requeued = false;
+  const runnerAvailability = args.runnerAvailability ?? defaultRunnerAvailability;
+  const requeueRun = args.requeueRun ?? ((runUrl: string) => requeueWorkflowRun(runUrl));
   const syncParent = args.syncParent ?? ((a: { projectDir: string; parent: string }) => syncWithParent(a));
   const pushBranch =
     args.pushBranch ??
@@ -221,7 +234,26 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
         lastPr.checks.length > 0 &&
         now().getTime() - startedAt >= runnerGraceMs
       ) {
+        const runUrls = [...new Set(lastPr.checks.map((c) => runUrlOf(c.detailsUrl)).filter((u): u is string => !!u))];
+        const runners = await runnerAvailability(ownerRepo);
+        if (runners === "busy") {
+          startedAt = now().getTime(); // queued behind another job: its turn has not come yet
+          return { done: false };
+        }
+        if (runners === "idle" && !requeued && runUrls.length > 0) {
+          requeued = true;
+          for (const u of runUrls) await requeueRun(u);
+          startedAt = now().getTime(); // the runner-grace window restarts for the re-queued run
+          return { done: false };
+        }
         const queued = lastPr.checks.map((c) => `${c.name} (${c.status || "QUEUED"})`).join(", ");
+        if (requeued) {
+          throw new ScmWaitCiError(
+            `CI for PR ${lastPr.url} was re-queued once (a runner is online) and still never started: [${queued}]. ` +
+              `Check the runner's labels match the workflow's \`runs-on\`, then re-run wait-ci.`,
+            "no-runner",
+          );
+        }
         throw new ScmWaitCiError(
           `CI for PR ${lastPr.url} has been QUEUED for ${Math.round((now().getTime() - startedAt) / 1000)}s with no runner picking it up — the check(s) [${queued}] never started. ` +
             `This almost always means the repo's self-hosted CI runner is OFFLINE. Verify with: ` +
@@ -250,6 +282,19 @@ export async function waitForCi(args: WaitCiArgs): Promise<WaitCiResult> {
   };
   writeWorkflowState(args.projectDir, next);
   return { state: next, pr: greenPr, polls: result.polls };
+}
+
+export type RunnerAvailability = "idle" | "busy" | "offline";
+
+async function defaultRunnerAvailability(ownerRepo: string): Promise<RunnerAvailability> {
+  const online = (await listRepoRunners(ownerRepo)).filter((r) => r.status === "online");
+  if (online.length === 0) return "offline";
+  return online.some((r) => !r.busy) ? "idle" : "busy";
+}
+
+/** The Actions run URL (`.../actions/runs/<id>`) a check's details URL points into, if any. */
+function runUrlOf(detailsUrl: string | undefined): string | undefined {
+  return detailsUrl?.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+/)?.[0];
 }
 
 function pickRunUrl(pr: PullRequestInfo): string {
