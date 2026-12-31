@@ -35,6 +35,8 @@ export interface RepoRunner {
   id: number;
   name: string;
   status: string;
+  /** True while the runner is executing a job. */
+  busy: boolean;
 }
 
 /**
@@ -74,6 +76,7 @@ export async function listRepoRunners(ownerRepo: string): Promise<RepoRunner[]> 
       id: r.id,
       name: r.name,
       status: r.status,
+      busy: r.busy === true,
     }));
   } catch (err) {
     wrap(err, `Failed to list runners for "${ownerRepo}"`);

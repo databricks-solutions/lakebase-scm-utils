@@ -10,6 +10,29 @@ import {
   type MergeResult,
 } from "./scm-merge.js";
 import { readWorkflowState } from "./scm-workflow-state.js";
+import { getWorkflowRun } from "../github/pr.js";
+
+/** `--resume-migrate` while the parent tier's release workflow is still queued or running (EX_TEMPFAIL). */
+export const RESUME_WAITING_EXIT = 75;
+
+/** A run-status reader that waits, polling every `pollMs`, until the run completes or `budgetMs` passes;
+ *  returns the last status read. A zero budget reads once. */
+export function waitForWorkflowRun(
+  read: (url: string) => Promise<{ status: string; conclusion?: string } | undefined>,
+  budgetMs: number,
+  pollMs: number,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => number = Date.now,
+): (url: string) => Promise<{ status: string; conclusion?: string } | undefined> {
+  return async (url) => {
+    const deadline = now() + budgetMs;
+    for (;;) {
+      const run = await read(url);
+      if (!run || run.status.toLowerCase() === "completed" || now() + pollMs > deadline) return run;
+      await sleep(pollMs);
+    }
+  };
+}
 import { runDatabricks } from "./databricks-cli.js";
 import { applyAndVerifyTierMigration } from "./schema-migrate.js";
 import { readEnvVar } from "./env-file.js";
@@ -38,6 +61,7 @@ interface ParsedArgs {
   noVerifyMigrateAuth?: boolean;
   noLocalMigrateFallback?: boolean;
   resumeMigrate?: boolean;
+  waitReleaseSec?: number;
   database?: string;
   json?: boolean;
   pretty?: boolean;
@@ -86,6 +110,9 @@ function parseArgs(argv: string[]): ParsedArgs {
       case "--resume-migrate":
         out.resumeMigrate = true;
         break;
+      case "--wait-release-sec":
+        out.waitReleaseSec = Number(argv[++i]);
+        break;
       case "--database":
         out.database = argv[++i];
         break;
@@ -116,7 +143,12 @@ Usage:
 Flags:
   --project-dir <dir>     Project root (default: cwd)
   --resume-migrate        Complete a HALF-DONE promotion: state merged with no confirmed
-                          parent schema -> apply + verify the parent tier's migrations
+                          parent schema. A release run the merge recorded as still running is
+                          read first (success: recorded; failed: the verified local apply;
+                          still running: exit 75, nothing applied); else apply + verify the
+                          parent tier's migrations
+  --wait-release-sec <n>  With --resume-migrate: wait up to n seconds for that release run to
+                          finish before reporting it still running (default 0)
   --instance <id>         Lakebase project id (default: from state)
   --switch-to <branch>    Branch to checkout after merge (default: parent_branch)
   --method <merge|squash|rebase>
@@ -272,12 +304,20 @@ export async function runScmMergeCli(argv: string[]): Promise<number> {
   if (args.resumeMigrate) {
     // Complete a HALF-DONE promotion (git merged, parent schema never confirmed).
     try {
-      const r = await resumePromotionMigrate({ projectDir, applyParentMigrations });
-      const msg = r.resumed
+      const r = await resumePromotionMigrate({
+        projectDir,
+        applyParentMigrations,
+        pendingRunStatus: waitForWorkflowRun(getWorkflowRun, (args.waitReleaseSec ?? 0) * 1000, (args.migratePollSec ?? 30) * 1000),
+      });
+      const msg = r.waiting
+        ? `lakebase-scm-merge: waiting on the parent tier's release workflow (${r.detail}); nothing applied. Re-run --resume-migrate once it finishes.`
+        : r.resumed
         ? `lakebase-scm-merge: resumed the promotion's schema migration; the parent tier is at head${r.detail ? ` (${r.detail})` : ""}.`
         : `lakebase-scm-merge: nothing to resume (${r.detail}).`;
       process.stdout.write(args.json ? `${JSON.stringify({ ok: true, result: r })}\n` : `${msg}\n`);
-      return 0;
+      // A release still running is not done: exit 75 (EX_TEMPFAIL) so a caller retries later instead of
+      // reading the promotion as complete.
+      return r.waiting ? RESUME_WAITING_EXIT : 0;
     } catch (err) {
       const e = err instanceof Error ? err : new Error(String(err));
       process.stderr.write(`lakebase-scm-merge: ${e.message}\n`);

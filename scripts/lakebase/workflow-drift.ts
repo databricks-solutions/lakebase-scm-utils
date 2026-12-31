@@ -21,6 +21,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { exec } from "../util/exec.js";
+import { adaptWorkflowForRunner, readRunnerType, recordRunnerType, RUNNER_TYPE_FILE } from "./runner-type.js";
 
 export type WorkflowStatus = "unchanged" | "drifted" | "missing" | "extra";
 
@@ -143,6 +144,8 @@ export function detectWorkflowDrift(
   // substituted template makes detect consistent with update: drift iff a
   // refresh would actually change the file.
   const version = readKitVersion(kitWorkflowsDir);
+  // ...and adapted for the project's runner type, as the scaffold wrote it (runner-type.ts).
+  const { runnerType } = readRunnerType(args.projectDir);
 
   const seen = new Set<string>();
   const files: WorkflowFileStatus[] = [];
@@ -156,7 +159,7 @@ export function detectWorkflowDrift(
       continue;
     }
     const projectContent = fs.readFileSync(projectPath, "utf8");
-    const templateContent = applyPlaceholders(fs.readFileSync(templatePath, "utf8"), version);
+    const templateContent = adaptWorkflowForRunner(name, applyPlaceholders(fs.readFileSync(templatePath, "utf8"), version), runnerType);
     if (projectContent === templateContent) {
       files.push({ name, status: "unchanged" });
     } else {
@@ -564,6 +567,7 @@ export function updateWorkflows(
   }
 
   const version = substitute ? readKitVersion(kitWorkflowsDir) : "";
+  const { runnerType } = readRunnerType(args.projectDir);
   const seen = new Set<string>();
   const files: WorkflowFileUpdate[] = [];
 
@@ -572,7 +576,7 @@ export function updateWorkflows(
     const projectPath = path.join(projectWorkflowsDir, name);
     const templatePath = path.join(kitWorkflowsDir, name);
     const templateRaw = fs.readFileSync(templatePath, "utf-8");
-    const desired = substitute ? applyPlaceholders(templateRaw, version) : templateRaw;
+    const desired = adaptWorkflowForRunner(name, substitute ? applyPlaceholders(templateRaw, version) : templateRaw, runnerType);
     const existed = fs.existsSync(projectPath);
     const current = existed ? fs.readFileSync(projectPath, "utf-8") : "";
 
@@ -616,8 +620,9 @@ export function updateWorkflows(
 }
 
 /**
- * Refresh DRIFTED scaffolded `.github/workflows/*.yml` to the running substrate's templates and COMMIT
- * them (scoped to `.github/workflows`, so it never sweeps unrelated changes). Only an EXISTING drifted
+ * Refresh DRIFTED scaffolded `.github/workflows/*.yml` to the running substrate's templates, adapted for
+ * the project's runner type, and COMMIT them (scoped to `.github/workflows`, plus `.lakebase/runner-type`
+ * when an older project's is recorded, so it never sweeps unrelated changes). Only an EXISTING drifted
  * workflow is refreshed; a project with no scaffolded workflows is left alone. No-op when nothing drifted
  * or nothing staged. Does NOT push: the caller's own push carries the commit (prepare-pr pushes the PR
  * head; the merge pushes onto it). The ONE refresh both the PR open and the promote merge use, so a PR's
@@ -630,12 +635,17 @@ export async function commitDriftedWorkflowRefresh(
   const drift = detectWorkflowDrift({ projectDir });
   const touched = drift.files.filter((f) => f.status === "drifted").map((f) => f.name);
   if (touched.length === 0) return { refreshed: false, touched };
+  // An older project with no recorded runner type: record the one the refresh used, in the same
+  // commit, so the tree stays clean and every later refresh reads the record.
+  const runner = readRunnerType(projectDir);
+  if (!runner.recorded) recordRunnerType(projectDir, runner.runnerType);
   const result = updateWorkflows({ projectDir });
   if (!result.changed) return { refreshed: false, touched };
   const q = (v: string) => `'${v.replace(/'/g, "'\\''")}'`;
-  await exec(`git add ${q(".github/workflows")}`, { cwd: projectDir, timeout: 10_000 });
-  const staged = await exec("git diff --cached --name-only -- .github/workflows", { cwd: projectDir, timeout: 10_000 });
+  const paths = [".github/workflows", ...(runner.recorded ? [] : [RUNNER_TYPE_FILE])].map(q).join(" ");
+  await exec(`git add ${paths}`, { cwd: projectDir, timeout: 10_000 });
+  const staged = await exec(`git diff --cached --name-only -- ${paths}`, { cwd: projectDir, timeout: 10_000 });
   if (!staged.trim()) return { refreshed: false, touched };
-  await exec(`git commit -m ${q(message)} -- .github/workflows`, { cwd: projectDir, timeout: 15_000 });
+  await exec(`git commit -m ${q(message)} -- ${paths}`, { cwd: projectDir, timeout: 15_000 });
   return { refreshed: true, touched };
 }

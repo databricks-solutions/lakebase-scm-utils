@@ -651,7 +651,7 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
         );
         return false;
       }
-      next = { ...next, migrate_completed_at: nowFn().toISOString() };
+      next = { ...withoutPendingRun(next), migrate_completed_at: nowFn().toISOString() };
       writeWorkflowState(args.projectDir, next);
       migrate = { ...(migrate ?? { waited: true, polls }), appliedLocally: true, authVerified };
       warnings.push(
@@ -673,7 +673,7 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
       };
       if (conclusion === "success") {
         next = {
-          ...next,
+          ...withoutPendingRun(next),
           migrate_run_url: runUrl,
           migrate_completed_at: nowFn().toISOString(),
         };
@@ -710,6 +710,13 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
         // a warning + migrate.timedOut so the caller (e.g. the TDD drive) reaches
         // `done` instead of failing 30 minutes in on a slow/absent migrate run.
         migrate = { waited: true, polls, timedOut: true, authVerified };
+        // A run seen but not finished is recorded, so the resume reads ITS outcome instead of guessing: a
+        // queued or running release is a wait, not a failure.
+        if (lastSeen) {
+          next = { ...next, migrate_run_pending_url: workflowRunUrl(ownerRepo, lastSeen) };
+          writeWorkflowState(args.projectDir, next);
+          migrate = { ...migrate, runUrl: next.migrate_run_pending_url };
+        }
         warnings.push(
           `Downstream migrate workflow on "${gitBase}" was not confirmed within ${budgetSec}s ` +
             `(last seen status: ${lastStatus}). The PR merged and your local ${gitBase} is synced; ` +
@@ -729,6 +736,11 @@ export async function mergeFeature(args: MergeArgs): Promise<MergeResult> {
     migrate,
     warnings,
   };
+}
+
+function withoutPendingRun<T extends { migrate_run_pending_url?: string }>(state: T): T {
+  const { migrate_run_pending_url: _pending, ...rest } = state;
+  return rest as T;
 }
 
 function workflowRunUrl(ownerRepo: string, run: WorkflowRunSummary): string {
@@ -759,8 +771,11 @@ function shellEscape(s: string): string {
 export async function resumePromotionMigrate(args: {
   projectDir: string;
   applyParentMigrations: () => Promise<{ ok: boolean; detail?: string }>;
+  /** The status of a recorded release run still pending (migrate_run_pending_url). Without it, a pending
+   *  run is not consulted and the parent migrations apply locally. */
+  pendingRunStatus?: (runUrl: string) => Promise<{ status: string; conclusion?: string } | undefined>;
   now?: () => Date;
-}): Promise<{ resumed: boolean; detail?: string }> {
+}): Promise<{ resumed: boolean; waiting?: boolean; runUrl?: string; detail?: string }> {
   const current = readWorkflowState(args.projectDir);
   if (!current) throw new ScmMergeError("No SCM workflow state.", "no-state-file");
   if (current.state !== "merged") {
@@ -770,6 +785,22 @@ export async function resumePromotionMigrate(args: {
     );
   }
   if (!promotionSchemaPending(current)) return { resumed: false, detail: "parent schema already confirmed" };
+  const now = (): string => (args.now ?? (() => new Date()))().toISOString();
+  // The release run the merge stopped waiting for: its own outcome first. Still queued or running is a
+  // wait (nothing applied, nothing recorded); success is the release workflow's migration; a failure, or a
+  // run that can no longer be read, falls through to the verified local apply.
+  const pending = current.migrate_run_pending_url;
+  if (pending && args.pendingRunStatus) {
+    const run = await args.pendingRunStatus(pending).catch(() => undefined);
+    const status = (run?.status ?? "").toLowerCase();
+    if (run && status !== "completed") {
+      return { resumed: false, waiting: true, runUrl: pending, detail: `the release workflow is ${status || "pending"}: ${pending}` };
+    }
+    if (run && (run.conclusion ?? "").toLowerCase() === "success") {
+      writeWorkflowState(args.projectDir, { ...withoutPendingRun(current), migrate_run_url: pending, migrate_completed_at: now() });
+      return { resumed: true, runUrl: pending, detail: `the release workflow migrated the parent tier: ${pending}` };
+    }
+  }
   const r = await args.applyParentMigrations();
   if (!r.ok) {
     throw new ScmMergeError(
@@ -778,6 +809,6 @@ export async function resumePromotionMigrate(args: {
       "migrate-failed",
     );
   }
-  writeWorkflowState(args.projectDir, { ...current, migrate_completed_at: (args.now ?? (() => new Date()))().toISOString() });
+  writeWorkflowState(args.projectDir, { ...withoutPendingRun(current), migrate_completed_at: now() });
   return { resumed: true, detail: r.detail };
 }

@@ -7,13 +7,15 @@
 // publish the base URL to `.consort/.vitest-backend` for the fetch shim in `tests/setup.ts`. Torn
 // down after the run. Language-aware (python / node / java), same detection as the Playwright config.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { BACKEND_LOG, resetBackendDiagnostics } from "./consort-backend-diagnostics";
 
 const ROOT = join(process.cwd(), ".."); // vitest runs from client/
 const CLIENT = join(ROOT, "client");
-const BASE_FILE = join(ROOT, ".consort", ".vitest-backend");
+const CONSORT_DIR = join(ROOT, ".consort");
+const BASE_FILE = join(CONSORT_DIR, ".vitest-backend");
 
 // True iff the project has at least one component test (`*.test.tsx|ts` under client/src or
 // client/tests, excluding the Playwright `tests/e2e/` dir). When there are none, booting a backend
@@ -94,11 +96,21 @@ export default async function setup(ctx?: { provide?: (k: string, v: unknown) =>
   // swallowed into an undiagnosable "did not become healthy within 120s". The captured tail also carries
   // the real cause (e.g. an auth signature) into the vitest output -> the drive's verify summary, so the
   // orchestrator can classify an auth expiry (re-authenticate) rather than mislabel it a test regression.
+  // The WHOLE run's backend output also goes to `.consort/vitest-backend.log`, so a failed suite's
+  // report (consort-backend-diagnostics.ts) shows what the backend was doing when a request stalled.
   const BOOT_CAPTURE_MAX = 4000;
   let bootOutput = "";
+  mkdirSync(CONSORT_DIR, { recursive: true });
+  resetBackendDiagnostics(CONSORT_DIR);
+  const backendLog = join(CONSORT_DIR, BACKEND_LOG);
   const capture = (d: Buffer): void => {
     bootOutput += d.toString();
     if (bootOutput.length > BOOT_CAPTURE_MAX) bootOutput = bootOutput.slice(-BOOT_CAPTURE_MAX);
+    try {
+      appendFileSync(backendLog, d);
+    } catch {
+      /* diagnostics must never fail the suite */
+    }
   };
   proc = spawn("bash", ["-c", shell], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
   proc.stdout?.on("data", capture);
@@ -131,7 +143,6 @@ export default async function setup(ctx?: { provide?: (k: string, v: unknown) =>
     await new Promise((r) => setTimeout(r, 500));
   }
 
-  mkdirSync(join(ROOT, ".consort"), { recursive: true });
   writeFileSync(BASE_FILE, base); // the fetch shim reads this (pool-agnostic)
   ctx?.provide?.("consortApiBase", base);
 

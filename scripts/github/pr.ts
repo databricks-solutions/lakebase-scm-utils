@@ -394,6 +394,54 @@ export async function listWorkflowRuns(
   }
 }
 
+/** One workflow run's status and conclusion, from its Actions URL
+ *  (`https://github.com/<owner>/<repo>/actions/runs/<id>`). Undefined when the URL does not parse or the
+ *  run cannot be read. */
+export async function getWorkflowRun(runUrl: string): Promise<{ status: string; conclusion: string } | undefined> {
+  const m = runUrl.match(/github\.com\/([^/]+)\/([^/]+)\/actions\/runs\/(\d+)/);
+  if (!m) return undefined;
+  try {
+    const ok = await octokit();
+    const { data } = await ok.rest.actions.getWorkflowRun({ owner: m[1], repo: m[2], run_id: Number(m[3]) });
+    return { status: data.status || "", conclusion: data.conclusion || "" };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Re-queue a workflow run that is stuck QUEUED: cancel it, wait for the cancel to land (a run still
+ * in progress cannot be re-run), then re-run it. GitHub does not hand a job queued while a self-hosted
+ * runner was offline to that runner when it comes back, so a stale run must be re-queued. Errors are
+ * thrown (a missing `actions: write` scope, an unknown run), never swallowed.
+ */
+export async function requeueWorkflowRun(
+  runUrl: string,
+  opts: { settleTimeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<void> {
+  const m = runUrl.match(/github\.com\/([^/]+)\/([^/]+)\/actions\/runs\/(\d+)/);
+  if (!m) throw new GitHubPullRequestError(`Not a workflow run URL: ${runUrl}`);
+  const run = { owner: m[1], repo: m[2], run_id: Number(m[3]) };
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const deadline = Date.now() + (opts.settleTimeoutMs ?? 60_000);
+  try {
+    const ok = await octokit();
+    await ok.rest.actions.cancelWorkflowRun(run);
+    for (;;) {
+      const { data } = await ok.rest.actions.getWorkflowRun(run);
+      if (data.status === "completed") break;
+      if (Date.now() > deadline) {
+        throw new GitHubPullRequestError(`Run ${runUrl} did not finish cancelling within ${Math.round((opts.settleTimeoutMs ?? 60_000) / 1000)}s (status ${data.status}); cannot re-run it yet.`);
+      }
+      await sleep(2000);
+    }
+    await ok.rest.actions.reRunWorkflow(run);
+  } catch (err) {
+    if (err instanceof GitHubPullRequestError) throw err;
+    wrap(err, `Failed to re-queue workflow run ${runUrl}`);
+  }
+}
+
 // ─── Branch ref ops ──────────────────────────────────────────────
 
 export interface FastForwardBranchArgs {

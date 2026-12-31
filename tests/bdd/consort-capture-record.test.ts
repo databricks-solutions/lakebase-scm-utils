@@ -35,6 +35,17 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("recordTestResultEvent: durable per-test test.result at run time", () => {
+  it("credits the test to the role taking the turn (turn-role.json), else the build-cycle driver", () => {
+    // Seen live (sprint 3): tests a Navigator re-author turn ran were all logged as the Driver's, so the
+    // dashboard showed the Driver passing tests while the Navigator worked.
+    writeStoryList("F6", "S1", [{ id: "T5", ac_id: "AC1", scenario_file: "tests/test_split.py" }]);
+    writeFileSync(join(consortDir, "turn-role.json"), JSON.stringify({ version: 1, pid: 1, role: "navigator", mode: "reauthor" }));
+    recordTestResultEvent(consortDir, "T5", "green", "tests/test_split.py", "2026-12-30T21:40:55.000Z");
+    rmSync(join(consortDir, "turn-role.json"));
+    recordTestResultEvent(consortDir, "T5", "green", "tests/test_split.py", "2026-12-30T21:41:55.000Z");
+    expect(agentLogEvents(consortDir).filter((e) => e.event === "test.result").map((e) => e.role)).toEqual(["navigator", "driver"]);
+  });
+
   it("records a schema-shaped test.result attributed to the owning story, with the real ts", () => {
     writeStoryList("F6", "S1", [{ id: "T5", ac_id: "AC1", scenario_file: "tests/test_split.py" }]);
     recordTestResultEvent(consortDir, "T5", "green", "tests/test_split.py", "2026-10-23T01:02:03.000Z");

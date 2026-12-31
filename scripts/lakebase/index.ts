@@ -71,6 +71,7 @@ export * from "./scaffold.js";
 export * from "./schema-diff.js";
 export * from "./secret-auth.js";
 export * from "./workflow-drift.js";
+export * from "./runner-type.js";
 export * from "./spring-initializr.js";
 export * from "./uc-resources.js";
 export * from "./migration-layout.js";

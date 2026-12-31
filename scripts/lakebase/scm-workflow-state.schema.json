@@ -95,6 +95,11 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO-8601 timestamp when the downstream migrate workflow finished. Paired with migrate_run_url."
+    },
+    "migrate_run_pending_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "GitHub Actions URL of the downstream migrate run still queued or running when scm-merge stopped waiting (a non-fatal timeout). Cleared when its outcome is recorded."
     }
   },
   "allOf": [

@@ -260,6 +260,7 @@ describe("waitForCi poll loop", () => {
         timeoutMs: 10_000_000, // huge: proves it did NOT reach the timeout
         runnerGraceMs: 1000,
         now: clock,
+        runnerAvailability: async () => "offline" as const,
       }),
     ).rejects.toMatchObject({ code: "no-runner" });
     // State unchanged, and it surfaced fast (not spun to the huge timeout).
@@ -294,5 +295,89 @@ describe("waitForCi poll loop", () => {
         now: clock,
       }),
     ).rejects.toMatchObject({ code: "timeout" });
+  });
+  // A job queued while the runner was offline is not picked up when the runner comes back: GitHub
+  // leaves it QUEUED. So when the checks never start but the repo HAS a runner online, the run is
+  // stale: cancel and re-run it once, then keep waiting. Only with no runner online is it no-runner.
+  describe("a run queued while the runner was offline", () => {
+    const stepClock = () => {
+      let t = Date.parse("2026-06-03T12:00:00Z");
+      return () => {
+        const out = new Date(t);
+        t += 5000;
+        return out;
+      };
+    };
+    const queuedPr = {
+      ...makePr("pending"),
+      checks: [
+        { name: "build-and-test", status: "QUEUED", conclusion: "", detailsUrl: "https://github.com/kevin-hartman/demo/actions/runs/9999/job/1" },
+        { name: "lint", status: "QUEUED", conclusion: "", detailsUrl: "https://github.com/kevin-hartman/demo/actions/runs/9999/job/2" },
+      ],
+    };
+
+    it("re-queues it once when an idle runner is online, then waits the re-run to green", async () => {
+      seedPrReady();
+      let requeued = false;
+      const fetchPr = vi.fn().mockImplementation(async () => (requeued ? makePr("success") : queuedPr));
+      const requeueRun = vi.fn().mockImplementation(async () => {
+        requeued = true;
+      });
+      const result = await wait.waitForCi({
+        projectDir: tmpDir, fetchPr, sleep: () => Promise.resolve(), pollMs: 1, timeoutMs: 10_000_000,
+        runnerGraceMs: 1000, now: stepClock(), runnerAvailability: async () => "idle" as const, requeueRun,
+      });
+      expect(result.state.state).toBe("ci-green");
+      // one call per run (the two jobs share run 9999), with the run URL, not the job URL
+      expect(requeueRun.mock.calls).toEqual([["https://github.com/kevin-hartman/demo/actions/runs/9999"]]);
+    });
+
+    it("reports no-runner, naming the re-queue, when the re-run never starts either (re-queued only once)", async () => {
+      seedPrReady();
+      const requeueRun = vi.fn().mockResolvedValue(undefined);
+      await expect(
+        wait.waitForCi({
+          projectDir: tmpDir, fetchPr: vi.fn().mockResolvedValue(queuedPr), sleep: () => Promise.resolve(), pollMs: 1,
+          timeoutMs: 10_000_000, runnerGraceMs: 1000, now: stepClock(), runnerAvailability: async () => "idle" as const, requeueRun,
+        }),
+      ).rejects.toMatchObject({ code: "no-runner", message: expect.stringMatching(/re-queued/) });
+      expect(requeueRun).toHaveBeenCalledTimes(1);
+    });
+
+    it("never re-queues when no runner is online", async () => {
+      seedPrReady();
+      const requeueRun = vi.fn();
+      await expect(
+        wait.waitForCi({
+          projectDir: tmpDir, fetchPr: vi.fn().mockResolvedValue(queuedPr), sleep: () => Promise.resolve(), pollMs: 1,
+          timeoutMs: 10_000_000, runnerGraceMs: 1000, now: stepClock(), runnerAvailability: async () => "offline" as const, requeueRun,
+        }),
+      ).rejects.toMatchObject({ code: "no-runner" });
+      expect(requeueRun).not.toHaveBeenCalled();
+    });
+
+    it("keeps waiting (no re-queue, no no-runner) while every online runner is busy with another job", async () => {
+      seedPrReady();
+      let polls = 0;
+      const fetchPr = vi.fn().mockImplementation(async () => (++polls > 8 ? makePr("success") : queuedPr));
+      const requeueRun = vi.fn();
+      const result = await wait.waitForCi({
+        projectDir: tmpDir, fetchPr, sleep: () => Promise.resolve(), pollMs: 1, timeoutMs: 10_000_000,
+        runnerGraceMs: 1000, now: stepClock(), runnerAvailability: async () => "busy" as const, requeueRun,
+      });
+      expect(result.state.state).toBe("ci-green");
+      expect(requeueRun).not.toHaveBeenCalled();
+    });
+
+    it("a failed re-queue surfaces (not swallowed)", async () => {
+      seedPrReady();
+      await expect(
+        wait.waitForCi({
+          projectDir: tmpDir, fetchPr: vi.fn().mockResolvedValue(queuedPr), sleep: () => Promise.resolve(), pollMs: 1,
+          timeoutMs: 10_000_000, runnerGraceMs: 1000, now: stepClock(), runnerAvailability: async () => "idle" as const,
+          requeueRun: async () => { throw new Error("403 Resource not accessible by integration"); },
+        }),
+      ).rejects.toThrow(/403 Resource not accessible/);
+    });
   });
 });

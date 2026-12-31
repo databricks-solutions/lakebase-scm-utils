@@ -44,6 +44,8 @@ describe("deployClientProject", () => {
     for (const f of [
       "client/package.json",
       "client/vite.config.ts",
+      "client/vitest.config.ts",
+      "client/consort-backend-diagnostics.ts",
       "client/tsconfig.json",
       "client/index.html",
       "client/playwright.config.ts",
@@ -205,7 +207,7 @@ describe("deployClientProject", () => {
     // tests/e2e/ stays Playwright's, excluded from vitest.
     const target = mkTarget();
     deployClientProject(target, "demoapp", { templatesDir: TEMPLATES });
-    const vite = read(target, "client/vite.config.ts");
+    const vite = read(target, "client/vitest.config.ts"); // the kit-owned test config
     expect(vite).toContain('"tests/**/*.test.{ts,tsx}"'); // the shipped tests/pages layout is collected
     expect(vite).toContain('"src/**/*.test.{ts,tsx}"'); // co-located tests still collected
     expect(vite).toMatch(/exclude:[\s\S]*tests\/e2e/); // Playwright e2e excluded from vitest

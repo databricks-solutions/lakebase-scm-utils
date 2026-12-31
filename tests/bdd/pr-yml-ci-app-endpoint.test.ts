@@ -35,13 +35,10 @@ describe("pr.yml: Resolve CI app endpoint", () => {
     // The kit ref follows .lakebase/scm-utils-ref (via the Resolve substrate ref step ->
     // SCM_UTILS_REF -> SCM_UTILS_NPX_PKG), the SAME source scripts/lk uses, instead of a
     // scaffold-time literal pin. Call sites consume the resolved package spec; the resolve
-    // step maps version-tag refs to the registry tarball and anything else to GitHub.
+    // script (scripts/ci/resolve-substrate.sh, tested in ci-resolve-substrate.test.ts) maps a version
+    // ref to the registry and a branch or commit to GitHub.
     expect(yaml).toContain('--package="${SCM_UTILS_NPX_PKG}"');
-    expect(yaml).toContain('SPEC="@databricks-solutions/lakebase-scm-utils@${SCM_UTILS_REF#v}"');
-    expect(yaml).toContain('npm view "${SPEC}" dist.tarball');
-    expect(yaml).toContain(
-      'SPEC="github:databricks-solutions/lakebase-scm-utils#${SCM_UTILS_REF}"',
-    );
+    expect(yaml).toContain('run: bash ./scripts/ci/resolve-substrate.sh "v{{LAKEBASE_SCM_UTILS_VERSION}}"');
     // No stale hardcoded #v<version> pin remains.
     expect(yaml).not.toMatch(/lakebase-scm-utils#v\d/);
   });

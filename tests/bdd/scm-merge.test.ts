@@ -380,6 +380,9 @@ describe("mergeFeature wait-migrate", () => {
     expect(result.warnings.some((w) => /not confirmed within/.test(w))).toBe(true);
     // The merge already landed; the state is merged regardless of the migrate wait.
     expect(state.readWorkflowState(tmpDir)?.state).toBe("merged");
+    // The run still in flight is recorded, so a later resume reads its outcome.
+    expect(state.readWorkflowState(tmpDir)?.migrate_run_pending_url).toMatch(/\/actions\/runs\/\d+$/);
+    expect(result.migrate?.runUrl).toBe(state.readWorkflowState(tmpDir)?.migrate_run_pending_url);
   });
 
   it("with migrateTimeoutFatal=false, a COMPLETED-but-FAILED run is still fatal (a real migration failure)", async () => {

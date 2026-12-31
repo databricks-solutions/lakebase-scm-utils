@@ -11,7 +11,7 @@
 // (+ optional source_branch_time | source_branch_lsn for PITR, + one of
 // no_expiry | ttl | expire_time). Mirrors the one-databricks-CLI-wrapper rule.
 import { runDatabricks } from "./databricks-cli.js";
-import { projectPath } from "./branch-utils.js";
+import { normalizeLakebaseTtl, projectPath } from "./branch-utils.js";
 import { KIT_TIMEOUTS } from "./kit-config.js";
 
 /** Full branch resource path from a bare leaf or an already-full path. */
@@ -60,7 +60,7 @@ export function buildSnapshotSpec(args: CreateSnapshotArgs): SnapshotSpec {
   const spec: SnapshotSpec = { source_branch: branchResource(args.instance, args.sourceBranch) };
   if (args.sourceBranchTime) spec.source_branch_time = args.sourceBranchTime;
   else if (args.sourceBranchLsn) spec.source_branch_lsn = args.sourceBranchLsn;
-  if (args.ttl) spec.ttl = args.ttl;
+  if (args.ttl) spec.ttl = normalizeLakebaseTtl(args.ttl);
   else if (args.noExpiry ?? true) spec.no_expiry = true;
   return spec;
 }

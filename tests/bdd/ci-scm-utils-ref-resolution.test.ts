@@ -49,40 +49,20 @@ async function scaffoldWorkflow(name: "pr.yml" | "merge.yml"): Promise<string> {
 describe.each(["pr.yml", "merge.yml"] as const)(
   "CI substrate ref follows .lakebase/scm-utils-ref: %s",
   (name) => {
-    it("resolves SCM_UTILS_REF from .lakebase/scm-utils-ref, falling back to the scaffolded version", async () => {
+    it("resolves the substrate through scripts/ci/resolve-substrate.sh, falling back to the scaffolded version", async () => {
       const yaml = await scaffoldWorkflow(name);
-      // A resolve step reads the ref file and exports SCM_UTILS_REF to the job env.
-      expect(yaml).toMatch(/\.lakebase\/scm-utils-ref/);
-      expect(yaml).toMatch(/SCM_UTILS_REF=.*>>\s*"?\$GITHUB_ENV"?/);
-      // The fallback is the version this project was scaffolded from (git tag form).
-      expect(yaml).toContain(`v${substrateVersion()}`);
+      // One resolve step, shared by pr.yml and merge.yml: the script reads .lakebase/scm-utils-ref and exports
+      // SCM_UTILS_REF + SCM_UTILS_NPX_PKG; the fallback is the version this project was scaffolded from.
+      expect(yaml).toContain(`run: bash ./scripts/ci/resolve-substrate.sh "v${substrateVersion()}"`);
+      // The resolve logic lives in the script only (never inlined again in a workflow).
+      expect(yaml).not.toContain("npm view");
+      expect(yaml).not.toMatch(/falling back to GitHub/);
     });
 
     it("resolves every npx call site via SCM_UTILS_NPX_PKG (no hardcoded #v<ver> pin)", async () => {
       const yaml = await scaffoldWorkflow(name);
-      // Every npx invocation consumes the resolved package spec.
-      const callSites = [
-        ...yaml.matchAll(/--package="\$\{SCM_UTILS_NPX_PKG\}"/g),
-      ];
+      const callSites = [...yaml.matchAll(/--package="\$\{SCM_UTILS_NPX_PKG\}"/g)];
       expect(callSites.length).toBeGreaterThan(0);
-      // The resolve step computes the registry candidate for version tags (v
-      // stripped), PROBES the tarball (npm view + curl), and falls back to the
-      // GitHub source form when the registry can't serve it yet (a freshly-published
-      // version is blocked by the proxy's same-day screen for ~24h; branch/SHA refs
-      // only ever have GitHub).
-      expect(yaml).toContain(
-        'SPEC="@databricks-solutions/lakebase-scm-utils@${SCM_UTILS_REF#v}"',
-      );
-      expect(yaml).toContain('npm view "${SPEC}" dist.tarball');
-      // The probe is a ranged GET, never a HEAD (`curl -I`): the corporate npm proxy answers HEAD
-      // with 405 while serving GET, so a HEAD probe always fell back to the GitHub tag tarball,
-      // which carries no built dist, and every CI run behind the proxy failed at its first step.
-      expect(yaml).toContain('curl -fsS --max-time 15 -r 0-0 -o /dev/null "$TARBALL_URL"');
-      expect(yaml).not.toMatch(/curl -fsSI/);
-      expect(yaml).toContain(
-        'SPEC="github:databricks-solutions/lakebase-scm-utils#${SCM_UTILS_REF}"',
-      );
-      expect(yaml).toContain('echo "SCM_UTILS_NPX_PKG=${SPEC}" >> "$GITHUB_ENV"');
       // No leftover literal-version pin anywhere in the invocation lines.
       expect(yaml).not.toMatch(/lakebase-scm-utils#v\d/);
       // And no lingering reference to the kit package in CI (all bins are substrate).

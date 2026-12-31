@@ -11,7 +11,9 @@
 // already handle (tracked in `handled`), giving a correct end-of-run signal on any version. Typed
 // structurally (not against vitest's own types) so a vitest major bump can't break the build;
 // everything is wrapped so a reporter error can never fail the suite.
+import { join } from "node:path";
 import { emitTestRun, type TestRunStatus } from "../consort-capture";
+import { backendDiagnostics } from "./consort-backend-diagnostics";
 
 const TEST_ID = /@(T\d+(?:-[a-z0-9-]+)?)/;
 
@@ -72,12 +74,26 @@ export default class ConsortVitestReporter {
     emitTestRun(id, stateToStatus(resultStateOf(testCase)), file, "client");
   }
 
-  onFinished(files: VitestTaskLike[] = []): void {
+  onFinished(files: VitestTaskLike[] = [], errors: unknown[] = []): void {
     try {
       for (const f of files) this.walk(f, f.filepath ?? "");
     } catch {
       /* best-effort: a per-test reporter write must never fail the suite */
     }
+    // A failed suite prints the backend diagnostics: which /api requests never answered or were slow,
+    // and the backend's last output. Vitest runs from client/, so `.consort` is one level up.
+    try {
+      if (errors.length > 0 || files.some((f) => this.failed(f))) {
+        const report = backendDiagnostics(join(process.cwd(), "..", ".consort"));
+        if (report) process.stdout.write(`\n${report}`);
+      }
+    } catch {
+      /* diagnostics must never fail the suite */
+    }
+  }
+
+  private failed(task: VitestTaskLike): boolean {
+    return task.result?.state === "fail" || (task.tasks ?? []).some((t) => this.failed(t));
   }
 
   private walk(task: VitestTaskLike, file: string): void {

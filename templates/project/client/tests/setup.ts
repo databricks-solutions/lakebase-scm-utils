@@ -12,6 +12,7 @@ import { cleanup, configure } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { captureTablesFromRoute, consortOwnerHeaders, findConsortDir } from "../../consort-capture";
+import { apiCallEnded, apiCallStarted } from "../consort-backend-diagnostics";
 
 // Component tests await REAL `/api` round-trips to the backend the harness booted, so a render that
 // fires a request can take longer than React Testing Library's 1000ms default asyncUtilTimeout.
@@ -35,11 +36,12 @@ beforeEach((ctx: { task?: { name?: string; file?: { filepath?: string } } }) => 
     : {};
 });
 
-function backendBase(): string {
+// The booted backend's base URL and the `.consort` dir it was published in.
+function backendBase(): { base: string; consortDir: string } {
   let d = process.cwd();
   for (let i = 0; i < 8; i++) {
     try {
-      return readFileSync(join(d, ".consort", ".vitest-backend"), "utf8").trim();
+      return { base: readFileSync(join(d, ".consort", ".vitest-backend"), "utf8").trim(), consortDir: join(d, ".consort") };
     } catch {
       /* walk up to the project root */
     }
@@ -47,12 +49,34 @@ function backendBase(): string {
     if (up === d) break;
     d = up;
   }
-  return "";
+  return { base: "", consortDir: "" };
 }
 
-const BACKEND_BASE = backendBase();
+const { base: BACKEND_BASE, consortDir: DIAG_DIR } = backendBase();
 if (BACKEND_BASE) {
-  const realFetch = globalThis.fetch.bind(globalThis);
+  const rawFetch = globalThis.fetch.bind(globalThis);
+  // Record each backend call's start and end (consort-backend-diagnostics.ts), so a test that times out
+  // waiting on a request that never answered names that request in the failed suite's report.
+  // Worker threads share a pid, so the id carries a per-worker random part too.
+  const worker = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  let callSeq = 0;
+  const realFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (!url.startsWith(BACKEND_BASE)) return rawFetch(input, init);
+    const id = `${worker}-${++callSeq}`;
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    apiCallStarted(DIAG_DIR, { id, method, url: url.slice(BACKEND_BASE.length), at: Date.now(), ...(currentTestId ? { test: currentTestId } : {}) });
+    return rawFetch(input, init).then(
+      (r) => {
+        apiCallEnded(DIAG_DIR, { id, at: Date.now(), status: r.status });
+        return r;
+      },
+      (e: unknown) => {
+        apiCallEnded(DIAG_DIR, { id, at: Date.now(), error: e instanceof Error ? e.message : String(e) });
+        throw e;
+      },
+    );
+  }) as typeof fetch;
   const isApi = (u: string): boolean => u.startsWith("/api") || u.startsWith("/health");
   const reroute = (url: string): string => (isApi(url) ? BACKEND_BASE + url : url);
   // Add the X-Consort-Test-Id header to each /api request so the backend's per-test capture can key

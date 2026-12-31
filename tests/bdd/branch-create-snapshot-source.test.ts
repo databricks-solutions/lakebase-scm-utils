@@ -27,6 +27,11 @@ describe("buildSnapshotSpec (pure)", () => {
       ttl: "604800s",
     });
   });
+  it("normalizes a day-unit ttl to the REST form", () => {
+    expect(buildSnapshotSpec({ instance: "p", snapshot: "s", sourceBranch: "b", ttl: "7d" }).ttl).toBe("604800s");
+    expect(() => buildSnapshotSpec({ instance: "p", snapshot: "s", sourceBranch: "b", ttl: "1 week" })).toThrow(/ttl/);
+  });
+
   it("rejects time + lsn together, and ttl + noExpiry together", () => {
     expect(() => buildSnapshotSpec({ instance: "p", snapshot: "s", sourceBranch: "b", sourceBranchTime: "t", sourceBranchLsn: "0/1" })).toThrow(/mutually exclusive/);
     expect(() => buildSnapshotSpec({ instance: "p", snapshot: "s", sourceBranch: "b", ttl: "1s", noExpiry: true })).toThrow(/mutually exclusive/);

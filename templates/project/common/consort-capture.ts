@@ -126,11 +126,17 @@ export function consortOwnerHeaders(consortDir: string, id: string, file: string
   return { "X-Consort-Feature": owner.feature_id, "X-Consort-Story": owner.story_id };
 }
 
-/** The role that RAN this suite, for per-test attribution. The deploy/promote lane re-runs the suite
- *  as the release-engineer (verify); every other phase is the driver's build cycle. The dashboard
- *  routes a release-engineer `test.result` to the deploy lane's Verify step, NOT the build lane's
- *  Green, so a deploy-verify re-run never lights the driver's card. Falls back to driver on any error. */
+/** The role that RAN this suite, for per-test attribution. A role turn the drive is running records its
+ *  role in `turn-role.json`, so the tests that turn runs (a Navigator RED or re-author, a Driver GREEN) are
+ *  credited to it. Outside a role turn: the deploy/promote lane re-runs the suite as the release-engineer
+ *  (verify), and every other phase is the driver's build cycle. The dashboard routes a release-engineer
+ *  `test.result` to the deploy lane's Verify step, NOT the build lane's Green, so a deploy-verify re-run
+ *  never lights the driver's card. Falls back to driver on any error. */
 function testRunnerRole(consortDir: string): string {
+  try {
+    const turn = JSON.parse(readFileSync(join(consortDir, "turn-role.json"), "utf8")) as { role?: unknown };
+    if (typeof turn.role === "string" && turn.role) return turn.role;
+  } catch { /* no role turn running: the phase decides */ }
   try {
     const ws = JSON.parse(readFileSync(join(consortDir, "workflow-state.json"), "utf8")) as { phase?: unknown };
     if (ws.phase === "deploy") return "release-engineer";

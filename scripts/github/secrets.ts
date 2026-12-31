@@ -1,12 +1,12 @@
-// GitHub Actions repo secret writes. Encrypts plaintext via the repo's
-// LibSodium public key (NaCl box seal) – same wire format as `gh secret
+// GitHub Actions repo secret writes. Encrypts plaintext for the repo's
+// public key (a libsodium sealed box, seal.ts) – same wire format as `gh secret
 // set`. Ported from src/utils/githubSecrets.ts + src/services/githubService.ts.
 
 import { Octokit, RequestError } from "octokit";
 import { githubClient } from "./client.js";
-import sodium from "tweetsodium";
 import { resolveGitHubToken } from "./auth.js";
 import { parseOwnerRepo } from "../util/parse-owner-repo.js";
+import { sealForGitHub } from "./seal.js";
 
 export class GitHubSecretsError extends Error {
   readonly status?: number;
@@ -32,13 +32,6 @@ function wrap(err: unknown, context: string): never {
   throw new GitHubSecretsError(context);
 }
 
-function encryptSecret(publicKey: string, secretValue: string): string {
-  const keyBytes = Buffer.from(publicKey, "base64");
-  const messageBytes = Buffer.from(secretValue);
-  const encryptedBytes = sodium.seal(messageBytes, keyBytes);
-  return Buffer.from(encryptedBytes).toString("base64");
-}
-
 /** Create or update a single GitHub Actions repository secret. */
 export async function setRepoSecret(
   ownerRepo: string,
@@ -49,7 +42,7 @@ export async function setRepoSecret(
     const { owner, repo } = parseOwnerRepo(ownerRepo);
     const octokit = await getOctokit();
     const { data: keyData } = await octokit.rest.actions.getRepoPublicKey({ owner, repo });
-    const encryptedValue = encryptSecret(keyData.key, secretValue);
+    const encryptedValue = await sealForGitHub(keyData.key, secretValue);
     await octokit.rest.actions.createOrUpdateRepoSecret({
       owner,
       repo,
