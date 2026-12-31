@@ -2,6 +2,48 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.27 - 2026-12-31
+
+### Breaking
+
+- **Node 22 or later.** `engines` is now `>=22`: the runtime now depends on `@databricks/sdk-core` and
+  `@databricks/sdk-auth`, which require it. CI tests on Node 22 and 26; release and publish run on 26.
+
+### Fixed
+
+- **The pool output keeps connecting past the first token's lifetime (#12).** `getConnection({ output:
+  "pool" })` with no `workspaceClient` no longer passes one minted token as a fixed password. It hands
+  `@databricks/lakebase` (now `^0.7.2`) the endpoint plus a credentials client pinned to the kit's resolved
+  Databricks profile and host, so the library mints and rotates the token itself and a host shared by several
+  profiles never picks the wrong one. The DSN output still embeds one short-lived token, for a single
+  connection.
+- **`listRemoteBranches` never returns the remote's HEAD** (#11, Cathy Snell), so a consumer that creates
+  local tracking branches no longer makes a branch named `origin`; a real branch with `HEAD` in its name is
+  listed.
+- **The post-checkout hook keeps a symlinked `.env` a symlink** (#10, Cathy Snell): it renames onto the link's
+  target, still atomically.
+- **The CI wait handles a runner that was offline.** A run left queued while the self-hosted runner was
+  offline is cancelled and re-run once when an idle runner is online; every online runner busy is a wait,
+  not `no-runner`; no runner online stays `no-runner`.
+- **A merge whose release workflow is still running is recorded as in flight**, and `--resume-migrate` reads
+  that run's outcome before any local apply.
+- **The release workflow's substrate install** for a version installs from the npm registry only (retried,
+  naming why it cannot); a branch or commit installs from GitHub.
+- **A caller's branch TTL reaches the create request in the API's form**, and the runner type is recorded
+  once so every workflow refresh keeps it.
+
+### Changed
+
+- **Actions secrets are sealed with libsodium.js** (`libsodium-wrappers`) instead of the deprecated,
+  unmaintained `tweetsodium`; same sealed-box format.
+- **Client tests:** the kit's Vitest settings move to a kit-owned `client/vitest.config.ts` (read before the
+  project's `vite.config.ts`, so an upgrade can refresh them), and a failed suite prints the `/api` requests
+  that never answered or were slow plus the test backend's log tail (`client/consort-backend-diagnostics.ts`).
+- **Test capture** credits a test to the role whose turn ran it; the drive's run-local markers and the
+  rollback pin `.lakebase/kit-ref.prev` are ignored.
+- **Dependencies:** vitest 5, tsup 9, octokit 5, js-yaml 5, pg 8.23, tsx, @types/node 26; Actions
+  checkout v7, setup-node v7, codecov v7, gitleaks v3, codeql v4.
+
 ## 0.3.26 - 2026-12-29
 
 ### Fixed
@@ -184,38 +226,186 @@ No API break and no consumer action required. `resolveKitConflicts`'s new `featu
 
 > Versions 0.2.46–0.3.16 are catalogued in the [GitHub releases](https://github.com/databricks-solutions/lakebase-scm-utils/releases); this file was not maintained across that range.
 
+## 0.3.16 - 2026-11-10
+
+Scaffold hardening (deadlock prevention + test-infra):
+
+- Migration connections get a `lock_timeout` (default 30s, `LAKEBASE_MIGRATION_LOCK_TIMEOUT`): a blocked DDL fails fast with a labeled cancel instead of hanging the verify to the SIGTERM.
+- App runtime engine gets an `idle_in_transaction_session_timeout` (default 60s, `LAKEBASE_APP_IDLE_TX_TIMEOUT`): an orphaned idle-in-transaction connection can't hold a lock forever (never cuts an active statement; migrations keep their own lock_timeout).
+- e2e conftest reaper + clean-verify-db CI-faithful empty baseline in run-tests.sh.
+- client globalSetup surfaces the backend boot error (captured stdout/stderr + fail-fast on early exit) instead of a generic health-timeout.
+
+## 0.3.15 - 2026-11-06
+
+Scaffold: gitignore the per-test capture sidecars (test-run.jsonl, test-interactions.jsonl, table-snapshots.jsonl) so they never enter git history and exceed GitHub's 100MB push limit. client/tests/setup.ts defaults asyncUtilTimeout=10s for real-backend component awaits. consort-capture / conftest / e2e-fixtures + scm-wait-ci refinements.
+
+## 0.3.14 - 2026-11-01
+
+The per-test capture now stamps each line with `feature_id`/`story_id` so the dashboard scopes reads/writes per feature. Test ids repeat across features (F1 and F2 may both have a `T40`); an unstamped log commingled their reads under one id. Now:
+- `app/consort_capture.py` stamps each interaction from `.consort/next.json` (active feature) + the feature's `pipeline.json` `build_active` (active story; null during a whole-feature deploy).
+- `consort-capture.ts` `emitTableSnapshot` stamps each snapshot via `resolveOwner` (scenario_file + active-feature).
+- Unstamped older corpora stay back-compat (kept by test id); the stamp is forward-only.
+
+Full suite 1318 green.
+
+## 0.3.13 - 2026-11-01
+
+Fix: `consort-capture` stamps the test-runner role on each captured `test.result` so a deploy-verify run lights the **Verify** step on the dashboard, not the driver's **Green**. Full suite 1316 green.
+
+## 0.3.12 - 2026-10-29
+
+Fix: the scaffolder now deploys `consort-capture.ts` + `consort-test-reporter.ts` to the project root (via `deployTestCaptureRoot` in `scaffoldAll`, for React-client or Node-backend test surfaces).
+
+These two files shipped in `templates/project/common/` since v0.3.4 and the client wires them (`client/vite.config.ts` setupFiles + reporter import `../consort-capture`; `client/playwright.config.ts` references `../consort-test-reporter.ts`), but no scaffold step ever copied them to root – so every React scaffold was born with dangling imports: `vitest run` couldn't start and Playwright couldn't load (the `scaffold-defect` HIL halt). Python/Java backends with no React client are skipped (they capture via conftest.py).
+
+New hermetic tests in `tests/bdd/scaffold-test-capture.test.ts` incl. a `scaffoldAll` wiring proof. Full suite 1316 green.
+
+## 0.3.11 - 2026-10-27
+
+Start-process hardening. **Create-flow robustness:** toolkit pre-warm before the initial push (no cold-download race), a retriable push with a non-destructive resume line (a push-only failure no longer rolls back provisioning), and an atomic created-resources rollback (repo/Lakebase/runner/dir) for genuine provisioning faults. **Pre-scaffolding GitHub preflight:** active-account + push access, the full required scope set (repo/workflow), repo-name availability, and Actions – all checked before anything is created.
+
+## 0.3.10 - 2026-10-27
+
+Lakebase snapshot/PITR CLI: `lakebase-snapshot create|delete|list` + `branch-create --from-snapshot/--at-time/--at-lsn` for immutable point-in-time COW forks. Scaffold test-harness refinements (run-tests.sh client-only pass, conftest).
+
+## 0.3.9 - 2026-10-24
+
+Scope the autouse migration-head restore (`_restore_migration_head_after_each_test`) to `@pytest.mark.migration` tests only: a non-migration test cannot have altered the schema (the migration-marker smell enforces it), so restoring after every non-migration test ran a full alembic env-load + DB round-trip for nothing. Backend pass ~40% faster on a migration-heavy story.
+
+Narrow the e2e `_is_up` readiness poll's except to `(urllib.error.URLError, OSError)` (server-not-yet-listening), so it is not a broad-integrity swallow the test-smell gate flags.
+
+## 0.3.8 - 2026-10-23
+
+**Per-test reporter recording + cross-feature owner-resolution.**
+
+- The TS (`consort-capture.ts`) and Python (`conftest.py`) per-test reporters record a durable `test.result` into the agent-log **at run time** – so the dashboard lights each test the moment it runs, scrubbing lights it at its real run position, and a replay of the recording reproduces the per-test progression.
+- **Owner resolution** now attributes a reused test id (ids are unique only *within* a story) by (1) `scenario_file` match, then (2) the feature currently on the build lane (`next.json`). A contract story's migration/fitness test (no `scenario_file`) is no longer mis-attributed to a sibling feature's same-id client test. Live-proven: the F6/S3 contract test bubbles light green under their own story.
+
+Consumed by consort (repointed in the paired consort release).
+
+## 0.3.7 - 2026-10-22
+
+- Release with no recorded changes.
+
+## 0.3.6 - 2026-10-22
+
+**`addE2eToRunTestsScript` anchors the E2E marker to a standalone line – fixes the `run-tests.sh` clobber.**
+
+`addE2eToRunTestsScript` matched its idempotency marker with a substring `includes`/`indexOf`. consort's vendored `run-tests.sh` documents the E2E-assembly contract in a header comment that **quotes the marker verbatim** in backticks, so the match landed on that prose mention and `slice(0, indexOf)` truncated the **entire primary-suite body** (`set -e`, `REPO_ROOT`, the pytest + client-vitest blocks), leaving a hollow, always-exit-0 `run-tests.sh`. Every `refreshSurface → enableE2eForProject` since that comment landed (consort 0.4.11) re-clobbered it, so the honest-GREEN + deploy-gate verify ran **nothing** across recent projects – a red suite could sail through acceptance.
+
+Fix: match (and truncate at) the marker as a standalone **line** (`^…$`, multiline), never a substring, so a prose mention is ignored and only the real appended block is the boundary. Plus a **fail-closed guard**: refuse to write a `run-tests.sh` that drops the `REPO_ROOT`/pytest/vitest body an original carried. New regression test feeds a template whose header quotes the marker and asserts the primary body survives.
+
+## 0.3.5 - 2026-10-20
+
+- **pr.yml**: 'Run client unit tests' now runs **after** the CI Lakebase branch + `DATABASE_URL` are provisioned (was running before). The client component suite's `vitest.globalSetup` boots a REAL backend over `/api`, so it needs the DB – running it first made the backend never become healthy and the step timed out at 120s. Reordered after datasource + migrations, gated on a CI branch (`steps.lakebase-db.outputs.url`), threading the DB env.
+- **create-project**: preflights the GitHub token's `workflow` scope so scaffold fails fast with a clear message instead of at the final push + rollback (`checkGitHubScopes` + create-preflight + `doctor`).
+
+Branch hygiene + cleanup branch after.
+
+## 0.3.4 - 2026-10-19
+
+Per-test capture scaffold for the Consort dashboard's per-test table view: Playwright-free table-snapshot + retrieved/stored writers (consort-capture.ts, consort_capture.py), vitest/pytest/playwright reporters, and consort-fixtures that tag each test's requests with X-Consort-Test-Id so the backend attributes the rows each test reads/writes.
+
+## 0.3.3 - 2026-10-17
+
+Scaffold fixes from the my-stockflow F1 analysis:
+
+- **Repository-layer session door (P5):** the scaffold now ships `app/repositories/session.py` (`get_session`) and removes `get_db` from `app/database.py` (now pure infrastructure: engine/SessionLocal/Base). A service-backed feature's boundary obtains its session through a service re-exporting `get_session` from the repository layer, so a route never imports the DB session from infrastructure (the recurring layering-violation refactor).
+- **Playwright worker-port persistence (P6):** `resolvePort` persists the self-allocated free port into `process.env`, so Playwright's test workers (which re-evaluate the config) reuse it instead of allocating a divergent port that points the browser where nothing is listening (the 'home/About specs not reachable' bug).
+
+## 0.3.2 - 2026-10-16
+
+Alembic runner falls back to `uv run alembic` for a never-synced uv project (auto-creates the venv + syncs declared deps before running), so `lk lakebase-new-migration` no longer fails ENOENT on a fresh/rehydrated clone with no .venv. CI is unaffected (venv-local bin still wins first).
+
+The scaffolded Playwright config now self-allocates a FREE port via the shared scripts/port-utils.sh `free_port` helper when E2E_BACKEND_PORT / E2E_CLIENT_PORT are not handed in (e.g. a direct `npx playwright test`), so a stale server on 8000/5173 no longer makes webServer hard-fail. One free-port owner, two entry points (run-tests.sh and the config itself).
+
+## 0.3.1 - 2026-10-13
+
+Scaffold now generates and registry-normalizes the client's `package-lock.json`.
+
+A scaffolded UI project's `client/` shipped without a committed `package-lock.json`. The user's hand-generated lock (made on the Databricks network) pinned `npm-proxy.cloud.databricks.com` in its `resolved` URLs and hung a cold install off the Databricks network. `createProject` now runs `npm install --package-lock-only` in `client/` before the initial commit and host-swaps any proxy `resolved` URL to `registry.npmjs.org` (integrity unchanged – the proxy is a passthrough mirror), so the committed lock resolves from the public registry. Non-fatal: a resolve failure warns and continues.
+
+## 0.3.0 - 2026-10-13
+
+feat(dotnet): .NET language support with EF Core or Flyway migrations (#4)
+
+## 0.2.51 - 2026-10-11
+
+- Drop duration/ETA/slow framing from provisioning narration (create-project report lines): say what is happening in plain present tense, no timing.
+- Scaffold .gitignore now ignores the detached-drive pid file (.consort/drive.pid) and the Playwright-MCP browser scratch (.playwright-mcp/), so neither re-dirties the tree nor blocks the next experiment fork's clean-tree check.
+
+## 0.2.50 - 2026-10-11
+
+Teardown hard-deletes the Lakebase project with `--purge` so the project name is freed immediately, instead of a soft delete that leaves a `delete_time` tombstone keeping the slug reserved (which later blocks re-creating a same-named project). Every caller is a teardown/cleanup context (scaffold teardown, orphan sweep, live-test cleanup).
+
+## 0.2.49 - 2026-10-09
+
+Unifies CI-token minting onto ONE canonical identity (durable 90-day PAT, comment `GitHub Actions (<repo>)`, OAuth fallback where PATs are disabled) shared by create-project, the `lakebase-sync-ci-secrets` repair CLI, the seed rehydrate (setup.sh Step 7g), the pre-push hook (now a thin delegator), and a NEW expiry-aware preflight.
+
+- `ciTokenExpiry()` reads `databricks tokens list` (live tokens only) and `ensureCiSecretsFresh()` re-mints when a secret is missing, no live canonical token exists, or the token is within the re-mint margin – else no-op.
+- Wired fail-soft into `prepare-pr` (before the push) and `scm-merge` (before the promote), the two CI-dispatch seams. Never blocks.
+- Fixes the "CI fails on empty/expired DATABRICKS_TOKEN" class without adding a fourth token convention.
+
+Live-proven on a real project; full hermetic suite green (16 new ci-secrets cases).
+
+## 0.2.48 - 2026-10-09
+
+- **The per-feature `pipeline.json` ledger stays TRACKED.** Reverts the 0.2.47 gitignore of `.consort/features/*/pipeline.json` – it's the durable per-story ledger (persisted on the feature branch so it survives across sessions). Ignoring it turned it into local-only state that vanished across sessions and desynced `consort-next`.
+- **Promotion conflicts on `pipeline.json` are resolved at the MERGE layer, not by untracking it.** New `reconcilePromoteRunState`: when the promotion PR is CONFLICTING, it merges the base into the PR head keeping the ledger at the run side, then pushes – so GitHub goes mergeable and dispatches CI. Only runs when dirty; a conflict on any non-ledger path aborts and surfaces (real divergence is never auto-resolved).
+
+## 0.2.47 - 2026-10-08
+
+- **lk: a `--help` request never triggers a cold-cache toolkit install** – printing usage has no side effects; a cold cache short-circuits with a 'run lk --warm first' note instead of a silent multi-minute download. (Also fixes a latent `set -e` bug on the cold/LK_NO_INSTALL path.)
+- **wait-ci surfaces a CONFLICTING PR instead of polling to timeout** – a merge-conflicted PR has no mergeable ref, so GitHub never dispatches CI; wait-ci now detects it and surfaces 'resolve and re-push' at once rather than spinning for 30 min.
+- **CI auth: standalone `lakebase-sync-ci-secrets` repair + verify-and-surface** – create-project no longer swallows a failed CI-auth setup; it verifies the secrets landed and names the gaps + the repair command. The new bin re-provisions (mint PAT + set DATABRICKS_HOST/LAKEBASE_PROJECT_ID/DATABRICKS_TOKEN) an existing repo without recreating the project.
+- **gitignore: ignore the per-feature `pipeline.json`** – run-state is no longer tracked onto staging/main, so it can't collide at the promotion merge.
+
+## 0.2.46 - 2026-10-08
+
+- Node (Express) scaffold now serves a Swagger UI at `/docs` (+ `/openapi.json`), parity with FastAPI, for API-only acceptance review.
+- Generic `LAKEBASE_SCM_CLIENT` connection-brand env – a new consumer brands its substrate connections with no scm-utils change (the VS Code/Cursor extension brands as `scm-extension/<v>`).
+- README: value-first package description; `lakebase-mcp-server` removed from the scm-utils bins table (it ships in the consort package).
+
 ## 0.2.45
 
-- **The promote self-heals a stale scaffolded `merge.yml` before merging.** A project whose `SCM_UTILS_REF` was bumped past the tier-guard fix keeps an older `merge.yml` whose `migrate-target` calls `lakebase-schema-migrate apply` against the parent tier — which the guard refuses ("pass allowTier: true"), so the promote's CI migrate fails and `cleanup-lakebase-branches` (needs: migrate-target) is skipped. `mergeFeature` now runs a BEST-EFFORT pre-merge workflow self-heal (`defaultRefreshPromoteWorkflows`): it `detectWorkflowDrift` + `updateWorkflows` + commits/pushes the drifted workflow onto the PR head BEFORE the merge, so the merge commit carries the corrected `apply-tier` step and the `<tier> Merge` run passes. Never blocks the merge (a detect/refresh/push failure is a warning; the local-migrate fallback still keeps git + schema in sync). The `lakebase-doctor` workflow-drift hint now names this `apply`→`apply-tier` skew and the self-heal.
+- **The promote self-heals a stale scaffolded `merge.yml` before merging.** A project whose `SCM_UTILS_REF` was bumped past the tier-guard fix keeps an older `merge.yml` whose `migrate-target` calls `lakebase-schema-migrate apply` against the parent tier – which the guard refuses ("pass allowTier: true"), so the promote's CI migrate fails and `cleanup-lakebase-branches` (needs: migrate-target) is skipped. `mergeFeature` now runs a BEST-EFFORT pre-merge workflow self-heal (`defaultRefreshPromoteWorkflows`): it `detectWorkflowDrift` + `updateWorkflows` + commits/pushes the drifted workflow onto the PR head BEFORE the merge, so the merge commit carries the corrected `apply-tier` step and the `<tier> Merge` run passes. Never blocks the merge (a detect/refresh/push failure is a warning; the local-migrate fallback still keeps git + schema in sync). The `lakebase-doctor` workflow-drift hint now names this `apply`→`apply-tier` skew and the self-heal.
 
 ## 0.2.44
 
-- **The local client verify now runs the strict typecheck (`tsc --noEmit`), matching CI.** CI builds the client with `tsc --noEmit && vite build`, but the local build-lane honest-GREEN + deploy feature-verify ran only vitest + Playwright against the Vite dev server (loose), so a cross-story type regression — a later story making a field required, breaking an earlier story's construction of that type — passed local GREEN and was caught only by CI after promote. `run-tests.sh`'s client block now runs `npm run typecheck --if-present` before the Vitest suite (a type error fails the run, before the slow suite); `--if-present` no-ops on an older scaffold without the script. Covers both the full run and the `SFTDD_CLIENT_ONLY` build-honest-GREEN pass.
+- **The local client verify now runs the strict typecheck (`tsc --noEmit`), matching CI.** CI builds the client with `tsc --noEmit && vite build`, but the local build-lane honest-GREEN + deploy feature-verify ran only vitest + Playwright against the Vite dev server (loose), so a cross-story type regression – a later story making a field required, breaking an earlier story's construction of that type – passed local GREEN and was caught only by CI after promote. `run-tests.sh`'s client block now runs `npm run typecheck --if-present` before the Vitest suite (a type error fails the run, before the slow suite); `--if-present` no-ops on an older scaffold without the script. Covers both the full run and the `SFTDD_CLIENT_ONLY` build-honest-GREEN pass.
 - **Credentials are no longer passed as command-line arguments in secret-auth + runner-setup (security).** The 90-day user-identity PAT is fed to `secrets put-secret` via a `--json @/dev/stdin` body (a new `runDatabricks({ input })` stdin path, EPIPE-guarded, `string_value` preserved) instead of `--string-value <pat>`, so it never enters the process table. The self-hosted runner registration token is passed via `execFileSync` argv rather than a shell-interpolated `execSync` string, dropping the `/bin/sh -c` wrapper that also carried it and closing the shell-trace / injection surface.
 
 ## 0.2.43
 
 - **CI substrate resolve falls back to GitHub when the registry can't serve the tarball yet.** The registry-first resolve had no fallback for version-tag refs, so a freshly-published substrate version blocked by the proxy's same-day security screen (~24h) hard-failed CI on `npx` ETARGET. The resolve step now probes the tarball once (`npm view dist.tarball` + a `curl` HEAD) and falls back to the `github:` source form when the registry can't serve it, so a same-day publish never stalls CI.
-- **Merge reconciles the local tier ref to origin after a remote merge, regardless of HEAD.** The post-merge fast-forward only ran when HEAD was the feature branch, so a promote interrupted after the remote merge (e.g. a downstream migrate failure) could leave the local tier behind — the next sprint then planned on stale code and the next push rejected non-fast-forward. A new `reconcileTierToOrigin` fast-forwards the local tier without a checkout; best-effort, never destructive.
+- **Merge reconciles the local tier ref to origin after a remote merge, regardless of HEAD.** The post-merge fast-forward only ran when HEAD was the feature branch, so a promote interrupted after the remote merge (e.g. a downstream migrate failure) could leave the local tier behind – the next sprint then planned on stale code and the next push rejected non-fast-forward. A new `reconcileTierToOrigin` fast-forwards the local tier without a checkout; best-effort, never destructive.
 - **Scaffold conftest migration-restore warns instead of swallowing silently.** The teardown catch is narrowed to `(CommandError, OperationalError)` and prints a warning, so a genuine restore failure surfaces rather than passing silently.
+
+## 0.2.42 - 2026-09-23
+
+E2E verify never reuses a stale server (CI=1 on every Playwright invocation + stale conventional-port cleanup; issue #197). Runtime SCM claim state is never git-tracked: writeWorkflowState self-heals the untrack + .gitignore coverage on every write, so a checkout can no longer restore a stale claim and block the next feature's drive (issue #203 / Finding 28). The CLI wrapper scrubs a stray DATABRICKS_WORKSPACE_ID from every child env (bare ID dialed https://<id>; issue #204.1).
+
+## 0.2.41 - 2026-09-23
+
+Registry-first installs: the lk shim and CI workflow templates resolve version-tag refs as published npm tarballs (@databricks-solutions/lakebase-scm-utils@<version>) with the GitHub source form kept as fallback for unpublished tags and branch/SHA refs. Cuts cold-cache toolkit installs from minutes (git clone + install) to seconds (tarball) once the version is on the registry.
 
 ## 0.2.40
 
 The appended Playwright E2E block self-allocates free ports, so consort-upgraded projects get local-E2E port resiliency too.
 
-- **fix(enable-e2e): the E2E block appended to `run-tests.sh` now allocates free ports itself.** v0.2.39 added local E2E free-port allocation to the substrate's inline `run-tests.sh`, but consort's UPGRADE path resets `run-tests.sh` to a block-less base and re-appends the E2E block via `enableE2eForProject` — which had no port allocation, so an upgraded project's E2E could still collide with a stale `:8000` / `:5173`. `runTestsE2eBlock` now sources `port-utils.sh` and exports `E2E_BACKEND_PORT` / `E2E_CLIENT_PORT` / `VITE_PROXY_TARGET` at its top, self-contained (idempotent when the base already set them; a no-op when `port-utils.sh` is absent). Guarded by `enable-e2e.test.ts`.
+- **fix(enable-e2e): the E2E block appended to `run-tests.sh` now allocates free ports itself.** v0.2.39 added local E2E free-port allocation to the substrate's inline `run-tests.sh`, but consort's UPGRADE path resets `run-tests.sh` to a block-less base and re-appends the E2E block via `enableE2eForProject` – which had no port allocation, so an upgraded project's E2E could still collide with a stale `:8000` / `:5173`. `runTestsE2eBlock` now sources `port-utils.sh` and exports `E2E_BACKEND_PORT` / `E2E_CLIENT_PORT` / `VITE_PROXY_TARGET` at its top, self-contained (idempotent when the base already set them; a no-op when `port-utils.sh` is absent). Guarded by `enable-e2e.test.ts`.
 
 ## 0.2.39
 
 Fix the scaffolded substrate scripts' bin resolution: route through `./scripts/lk`, never a root `node_modules`.
 
-- **fix(scaffold): five scripts probed a root `node_modules/.bin/lakebase-branch` this layout never creates, then misdirected to `npm install`.** `refresh-token.sh`, `connect-main-branch.sh`, `delete-lakebase-branches.sh`, `set-production-db-secrets.sh`, and `sanitize-branch-name.sh` each carried a copy-pasted preamble resolving the substrate bin from `$WORK_TREE/node_modules/.bin/...`. But a scaffolded project has no root `package.json` / `node_modules` — the substrate is installed by `./scripts/lk` into a shared version-keyed cache and run via `node dist/...`. So the probe could never be satisfied on a fresh clone, and its "Run 'npm install'" hint pointed at a root with no manifest (ENOENT). All five now `source` a shared `resolve-scm-bin.sh` (`run_scm_bin <bin> …`) that defers to `./scripts/lk`, which owns cache resolution AND auto-installs a cold cache. Guarded by `scaffold-output-contract.test.ts`.
+- **fix(scaffold): five scripts probed a root `node_modules/.bin/lakebase-branch` this layout never creates, then misdirected to `npm install`.** `refresh-token.sh`, `connect-main-branch.sh`, `delete-lakebase-branches.sh`, `set-production-db-secrets.sh`, and `sanitize-branch-name.sh` each carried a copy-pasted preamble resolving the substrate bin from `$WORK_TREE/node_modules/.bin/...`. But a scaffolded project has no root `package.json` / `node_modules` – the substrate is installed by `./scripts/lk` into a shared version-keyed cache and run via `node dist/...`. So the probe could never be satisfied on a fresh clone, and its "Run 'npm install'" hint pointed at a root with no manifest (ENOENT). All five now `source` a shared `resolve-scm-bin.sh` (`run_scm_bin <bin> …`) that defers to `./scripts/lk`, which owns cache resolution AND auto-installs a cold cache. Guarded by `scaffold-output-contract.test.ts`.
 
 ## 0.2.38
 
 Fix the v0.2.37 provisioning guard: verify EXISTENCE, not a nonexistent READY state.
 
-- **fix(create-project): the fail-closed verification required `current_state === "READY"`, which the Lakebase project API never returns — so it false-failed EVERY create.** v0.2.37 added a post-create `get-project` check requiring `current_state === "READY"`, but `databricks postgres get-project` returns no lifecycle state at the project level (only `name` / `uid` / `status` metadata). The check therefore always saw "unknown" and threw `did not reach READY (state: unknown)`, breaking all project creation and the extension's adopt / "set up Lakebase" flow. The guard now keys on PRESENCE: get-project FINDING the project is the provisioning signal. It still throws when the project is ABSENT (the original silent-failure it was added for) and, defensively, on an EXPLICIT non-READY state. Regression-guarded in `lakebase-project.test.ts`.
+- **fix(create-project): the fail-closed verification required `current_state === "READY"`, which the Lakebase project API never returns – so it false-failed EVERY create.** v0.2.37 added a post-create `get-project` check requiring `current_state === "READY"`, but `databricks postgres get-project` returns no lifecycle state at the project level (only `name` / `uid` / `status` metadata). The check therefore always saw "unknown" and threw `did not reach READY (state: unknown)`, breaking all project creation and the extension's adopt / "set up Lakebase" flow. The guard now keys on PRESENCE: get-project FINDING the project is the provisioning signal. It still throws when the project is ABSENT (the original silent-failure it was added for) and, defensively, on an EXPLICIT non-READY state. Regression-guarded in `lakebase-project.test.ts`.
 
 ## 0.2.37
 
@@ -236,6 +426,91 @@ Unbreak the per-story accept/merge: force-checkout past disposable runtime-artif
 Make scaffolded lockfiles installable OFF the Databricks network.
 
 - **fix(scaffold): scrub the npm-proxy host from the client lockfile before `npm ci`/`npm install`.** Deps locked on a Databricks machine bake `npm-proxy.cloud.databricks.com` into every `resolved` URL, so `npm ci` HANGS for anyone off that network (external `/consort:start`, a fresh clone). Ships `scripts/scrub-npm-lock.sh` (`scrub_npm_proxy_lock`, rewrites the proxy host to `registry.npmjs.org`; integrity hashes stay valid) and sources + calls it before every `npm ci`/`npm install` site in `run-dev.sh` and `run-tests.sh` (client Vitest, client Playwright, root). No-op when the lockfile is absent or already public. Pinned by `scaffold-output-contract.test.ts`.
+
+## 0.2.34 - 2026-09-09
+
+Scaffold live-run fixes (pm22/pm23):
+- Makefile `run` binds $PORT via doubled `$$\{PORT:-8000\}` (a single $ made `make` consume it, so uvicorn got `--port` with no argument and never booted) + binds 127.0.0.1.
+- deploy-verify health_path is `/health`, not `/` (the SPA catch-all that 404s in the build lane when client/dist is unbuilt).
+- Regression guards in scaffold-language.test.ts + deploy-targets.test.ts.
+
+## 0.2.33 - 2026-09-09
+
+The `lk` shim's fallback liveness line during the one-time toolkit `npm install` now names it the Consort **TOOLKIT itself** (the kit – one-time per version, cached + reused across projects), instead of a bare "Consort toolkit". This stops a watcher/agent that relays the run from misattributing the wait to the app, a "dashboard component", or the CI runner (all wrongly blamed for this install). Positive wording only – the heartbeat is relayed into run output, where a "NOT the X" negative reads as noise. Guard updated in `scaffold-output-contract.test.ts`. Template-only; no dist rebuild.
+
+## 0.2.32 - 2026-09-09
+
+On macOS `localhost` resolves to IPv6 `::1` first, but the scaffolded servers bind IPv4 (uvicorn's default host is `127.0.0.1`, Vite likewise). A readiness poll of a `localhost` URL stalls on `::1` where nothing listens and reports the app **"not reachable after 60s"** even though it's healthy on IPv4 – so the suite/verify never runs. Seen live on stockflow: the deploy-verify probe of `http://localhost:8002/` aborted while `GET /` and `/health` returned 200 on IPv4.
+
+Two probes carried this footgun; both pinned to 127.0.0.1 end-to-end:
+- **`client/playwright.config.ts`** – `BACKEND_URL`/`CLIENT_URL`, `baseURL`, and the Vite proxy target → `127.0.0.1`; uvicorn and `npm run dev` now bind `--host 127.0.0.1`.
+- **`deploy-targets.yaml`** – local target `base_url: http://localhost:8000` → `http://127.0.0.1:8000` (the deploy/verify reachability poll fetches this).
+- **`common/client-reference/playwright.config.ts`** – same fix in the reference doc.
+
+Regression guards in `scaffold-client.test.ts` + `deploy-targets.test.ts`. Full suite green (1149). No dist rebuild – templates ship raw, no script source changed.
+
+## 0.2.31 - 2026-09-09
+
+The scaffold `.gitignore.base` template ignored most `.consort/` per-run state (`agent-log.jsonl`, `run-config.json`, `next.json`, `cycles/`, `experiments/`, `pipeline.json`, …) but was missing four per-run paths, so they surfaced as untracked working-tree churn in a scaffolded project:
+
+- `.consort/.recorder-state.json` – the turn recorder's internal file-hash map
+- `.consort/routing-decisions.jsonl` – the routing-decision diagnostic stream
+- `.consort/turns/` – per-turn record dirs
+- `.isaac/` – unrelated agent tooling's local config
+
+All four are re-created every run and are **not** design corpus (the curated replay corpus lives in the kit repo, never in a scaffolded project). The turn recorder already treats the first two as internal, and the experiment-cut guard already tolerates `.isaac/` by name.
+
+Because `git status --porcelain` never reports gitignored paths, ignoring them stops them **blocking the feature-branch / experiment fork's clean-tree check even on a kit whose check still counts untracked files**, and stops a corpus `git add` from sweeping per-run junk into history.
+
+Regression test added in `scaffold.test.ts` (mirrors the existing per-run-ignore guards). No `dist` rebuild – the template ships raw in `templates/` and no script source changed. Full suite green (1147).
+
+## 0.2.30 - 2026-09-08
+
+Fixes the client-E2E port collision on the deploy-verify path (live: portfolio-manager19).
+
+The backend Playwright `webServer` was `reuseExistingServer: false`, so when the deploy-verify harness had already served a migrated app on `E2E_BACKEND_PORT`, Playwright tried to boot its own backend on that same port and died with "address already in use" before any spec ran.
+
+Fix: `reuseExistingServer: !!process.env.BASE_URL`. `deploy.ts` exports `BASE_URL` when it pre-serves a migrated app, so Playwright reuses it (no collision). Off the deploy path (build honest-GREEN + CI, `BASE_URL` unset) it stays `false` so Playwright boots + re-migrates its own backend – the stale-schema false-GREEN guard is preserved exactly.
+
+Typecheck clean; 1146 tests pass.
+
+## 0.2.29 - 2026-09-08
+
+Ships the four commits that landed on top of v0.2.28:
+- feat(templates): scaffold run-dashboard.sh + document run must bind $PORT (consort v0.3.73 scaffolds this; absent from v0.2.28)
+- feat(run-tests): gate client E2E on CONSORT_CYCLE_LAYER
+- fix(experiment-cut): ancestry-aware fork start-point
+- fix(run-tests): run client Playwright E2E in the LOCAL loop (was CI-only false GREEN)
+
+Typecheck + build clean; 1146 tests pass.
+
+## 0.2.28 - 2026-09-03
+
+- fix(scaffold): root-dep self-heal in run-tests.sh + seed PYTHONPATH in run-dev.sh
+
+## 0.2.27 - 2026-09-03
+
+- chore(gitignore): ignore transient .consort build run-state (cycles/, experiments/, pipeline.json)
+
+## 0.2.26 - 2026-09-03
+
+next.json is the drive's per-stop state pointer, rewritten every stop, the same run-state class as agent-log.jsonl/drive-live.log. The scaffold .gitignore now ignores it, so a committed next.json can't re-dirty the tree and re-block the experiment cut. No code change.
+
+## 0.2.25 - 2026-09-03
+
+sourcemap:false in tsup: the committed dist (consumed as a github dependency + bundled into the extension) dropped from 138M to 69M by removing .map files that carry no runtime value. Lightens consort's npm ci of this github dep. No code change.
+
+## 0.2.24 - 2026-09-03
+
+client/playwright.config.ts detects the backend stack (mirrors run-tests.sh) instead of hardcoding Python: python -> alembic+uvicorn; nodejs -> npm run migrate+start; java/kotlin -> flyway+spring-boot, each with its health URL. A nodejs (or java/kotlin) scaffold's E2E can now boot instead of launching the wrong stack. Builds on v0.2.23 (language persistence, connection application_name across all languages, bundling-safe version).
+
+## 0.2.23 - 2026-09-03
+
+Single consumed release folding: language persisted at scaffold (build lane resolves app/+.py vs src/+.ts by language); root npm install in post-checkout; corrected doctor .env hint; soft-delete-aware rollback guidance; connection application_name stamped as consort/<version> (under a Consort drive) or scm-utils/<version> across python/node/java/kotlin (no hardcoded 'unknown'); version inlined at build so it survives bundling in the VS Code extension.
+
+## 0.2.22 - 2026-09-02
+
+Host-swap package-lock.json's 640 resolved URLs from npm-proxy.cloud.databricks.com to registry.npmjs.org. As a github: dependency, a cold install ran npm against the proxy-pinned lockfile and hung indefinitely off the Databricks network. Integrity unchanged (proxy is a passthrough mirror). Adds an anti-recurrence guard (tests/bdd/lockfile-registry-guard.test.ts).
 
 ## 0.2.21
 
@@ -307,6 +582,25 @@ Doctor enforces the documented Python **3.10** floor (was major-only).
   floor; the other prereqs keep their major-line floors unchanged. Pairs with the consort `bootstrap.sh`
   fix for the same class (a present-but-below-floor tool reporting green). Test: `doctor-prereqs.test.ts`
   (+1, plus the previously-silent 3.9 case now asserted).
+
+## 0.2.14 - 2026-08-24
+
+The deploy-verify's `run-tests.sh` only ran the **project-root** Playwright layout (root `playwright.config.ts`). A full-stack project keeps its SPA's Playwright under `client/` (config + `client/tests/e2e/`), which CI runs as its own client-gated step – so **local acceptance skipped the client E2E entirely** and failures (a stale scaffold spec, an undeclared `uuid` import) surfaced only in CI, never at the per-story deploy gate.
+
+- `addE2eToRunTestsScript` now appends a **client-workspace branch** mirroring CI: `cd client && playwright install chromium && playwright test --pass-with-no-tests` (reuses the deploy gate's already-running app via `reuseExistingServer`, so no rebuild; browser install is cached).
+- The appender **upgrades an old block in place** (base marker present, client marker absent) rather than no-oping, so the fix retrofits without a duplicate block.
+- The scaffold starter `home.spec.ts` now carries a **DELETE-when-the-home-route-is-rebuilt** note.
+
+Full suite green (1119 passed).
+
+## 0.2.13 - 2026-08-24
+
+`lk` toolkit install now shows real progress and can't time out.
+
+- **Streams what is being installed.** `install_pkg` runs npm with `--loglevel=http` and forwards its per-package fetch lines (prefixed `lk:` so the narrator relays them) as they land – falling back to an elapsed-time line only when npm is briefly between fetches. npm's progress bar is TTY-only and was silent when piped to a relay log; now the download narrates each package.
+- **`./scripts/lk --refresh --detach`** (pass `--detach` after `--refresh`/`--install`) re-launches the install in its OWN session via node (setsid), returning at once – so a ~1-2 min install never hits the harness ~2min bash timeout and survives the turn ending. Progress streams to a log the caller relays poll-once with `consort-watch --since`.
+
+Template + test only; dist unchanged.
 
 ## 0.2.12
 
@@ -500,7 +794,7 @@ Scaffold + teardown polish.
 
 Adds the `lakebase-scm-cleanup` teardown bin and fixes the doctor's JDK version gate.
 
-- **`lakebase-scm-cleanup`**: safe cleanup / destroy for a project's Lakebase resources —
+- **`lakebase-scm-cleanup`**: safe cleanup / destroy for a project's Lakebase resources –
   `list` (classify trunk / tier / ephemeral), `branches` (delete the ephemeral
   feature/test/uat/perf/spike branches; tiers and the trunk branch are protected), and
   `project` (destroy the whole Lakebase project, guarded by `--confirm <id>`). Dry-run by
@@ -510,6 +804,16 @@ Adds the `lakebase-scm-cleanup` teardown bin and fixes the doctor's JDK version 
   `&& version`, reporting JDK OK on any version (11 and 22 alike). The version runner now
   captures stdout+stderr, and the gate fails closed: a floored tool with an unreadable version
   warns instead of passing silently.
+
+## 0.1.3 - 2026-08-06
+
+fix(gitignore): ignore `.consort/` per-run files on fresh scaffolds.
+
+The artifact root was renamed `.sftdd` -> `.consort`, but the deployed `.gitignore.base` still ignored `.sftdd/agent-log.jsonl` + `.sftdd/run-config.json`, so a fresh project did not ignore the new `.consort/agent-log.jsonl` / `.consort/run-config.json` – a stray `git add -A` from a build commit could carry one feature's per-run log onto the next branch. Now ignores the `.consort/` per-run files (legacy `.sftdd`/`.tdd` lines kept for pre-rename projects). `RUNTIME_ARTIFACT_IGNORE` (the fork/PR dirty-tree gate) also gains `.consort/`.
+
+Existing projects were already covered by consort's migrateLegacyArtifactDir; this fixes the fresh-scaffold path.
+
+This release was prepared by Isaac.
 
 ## 0.1.2
 
@@ -619,6 +923,34 @@ credential-mint hang.
   template now ships the file as the npm-safe `.gitignore.base`, and
   `deployClientProject` renames it to `.gitignore` at scaffold time (the same
   pattern the base project's `deployGitignore` already uses).
+
+## 0.1.0-beta.8 - 2026-07-26
+
+Substrate deploys its own skills: deployClaudeSkills merges the substrate's discovered skills with the extension kit's (deduped), so lakebase-scm-workflows ships from scm-utils and the kit carries no duplicate.
+
+## 0.1.0-beta.7 - 2026-07-26
+
+Substrate fully decoupled from the extension kit:
+- Discovery-based skill/agent scaffolding: the scaffolder discovers skills (SKILL.md) + agents (agents/) at the resolved root instead of naming the kit's skills.
+- lk shim resolves the kit package name from a config seam (LAKEBASE_KIT_PACKAGE -> .lakebase/kit-package), not a hardcode.
+scm-utils no longer references the extension by name.
+
+## 0.1.0-beta.6 - 2026-07-26
+
+Folds the lk routing fix on top of beta.5:
+- fix(lk): route non-prefixed kit bins (lakebase-resolve-sftdd-dir, lakebase-adopt-sftdd, ...) via a substrate->kit fallback that reads ownership from each package's own bin map. Surfaced by the stockflow SFTDD replay; beta.5 (SCM-only path) never exercised an SFTDD bin.
+
+## 0.1.0-beta.5 - 2026-07-26
+
+Track C follow-ups on top of beta.4:
+- fix(create-project): pin .lakebase/scm-utils-ref to the scaffolded substrate version
+- fix(scm): resolve the git base from the tier parent so tier-1 PRs/merges work
+- fix(schema-migrate): add apply-tier subcommand so merge.yml can migrate a protected parent tier
+- test(integration): move the SCM-workflow live integration tests in from the kit
+
+## 0.1.0-beta.4 - 2026-07-25
+
+Track C Phase 4: per-package lk bin routing (sftdd/tdd -> kit, everything else -> this substrate) + CI templates follow .lakebase/scm-utils-ref. Closes the hoisting bug where kit-relative node_modules paths broke in consumer installs. FEIP-8298.
 
 ## 0.1.0-beta.3
 
