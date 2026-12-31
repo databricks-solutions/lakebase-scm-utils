@@ -538,7 +538,7 @@ export async function deployVscodeSettings(targetDir: string, opts?: ScaffoldOpt
 /**
  * The per-test capture modules that live at the PROJECT ROOT. They are a pair:
  * `consort-test-reporter.ts` imports `./consort-capture`, and the client's test
- * surface reaches up to them from `client/` — `client/vitest.config.ts` wires
+ * surface reaches up to them from `client/`: `client/vitest.config.ts` wires
  * `setupFiles: "./tests/setup.ts"` + `reporters: […, "./consort-vitest-reporter.ts"]`,
  * both of which `import … from "../../consort-capture"` / `"../consort-capture"`,
  * and `client/playwright.config.ts` (and the Node-backend root `playwright.config.ts`)
