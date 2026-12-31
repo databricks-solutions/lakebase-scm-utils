@@ -13,7 +13,8 @@
 // (.github/workflows/grep-guard.yml) fails the build if it appears outside
 // this module.
 
-import { runDatabricksSync } from "./databricks-cli.js";
+import { buildInvocation, runDatabricksSync } from "./databricks-cli.js";
+import { pinnedPoolConfig } from "./pinned-workspace-client.js";
 import { createLakebasePool } from "@databricks/lakebase";
 import { Client, type Pool } from "pg";
 import { resolveBranchId } from "./branch-utils.js";
@@ -93,7 +94,9 @@ export interface GetConnectionArgs {
   /**
    * For --output pool, an optional WorkspaceClient (from
    * @databricks/sdk-experimental). Pass when you want On-Behalf-Of behavior
-   * via AppKit; omit to let @databricks/lakebase resolve from environment.
+   * via AppKit; omit to authenticate as the kit's resolved Databricks profile. Either way
+   * the pool rotates its token. The dsn output embeds ONE short-lived token instead:
+   * use it for a single connection, not a long-lived one.
    */
   workspaceClient?: unknown;
 }
@@ -158,21 +161,18 @@ export async function getConnection(args: ConnectionArgs): Promise<DsnResult | P
     });
   }
 
-  // CLI/kit path (no workspaceClient): DO NOT let createLakebasePool self-authenticate
-  // via the SDK default chain. That runs `databricks auth token --host <workspace-host>`
-  // WITHOUT a profile, so when several ~/.databrickscfg profiles match that host (e.g.
-  // DEFAULT + an adb-* + logfood all pointing at the same workspace) the CLI refuses
-  // ("Use --profile to specify which profile to use") and the pool connection fails
-  // ("default auth: databricks-cli: cannot get access token"). That silently broke
-  // schema-diff at deploy-verify (the diff came back empty, failing the schema-diff
-  // test) whenever the host was ambiguous. Instead MINT the credential through the
-  // kit's profile-threaded CLI wrapper (mintCredential -> runDatabricksSync -> the
-  // resolved `--profile`, the same unambiguous path the DSN output uses) and pass it as
-  // `password`: LakebasePoolConfig skips OAuth entirely when a password is supplied. The
-  // kit's pool consumers (schema-diff, reconcile-tier) are short batch reads, well inside
-  // the credential TTL, so forgoing token rotation here is safe.
-  const { token, email } = await mintCredential(endpointPath);
-  return createLakebasePool({ host, database, user: email, password: token });
+  // CLI/kit path (no workspaceClient): DO NOT let createLakebasePool build its own default
+  // client. That resolves the SDK's default profile, not the one the kit resolved, and fails
+  // ("databricks-cli: cannot get access token") when several ~/.databrickscfg profiles match
+  // the workspace host. A fixed `password` minted through the CLI avoided that but disabled
+  // token rotation, so a pool held past the token's TTL stopped connecting
+  // (databricks-solutions/lakebase-scm-utils#12). Hand lakebase a client pinned to the SAME
+  // profile and host the kit's CLI wrapper resolved: it mints and rotates the token itself.
+  const { profile, env } = buildInvocation([], {});
+  const email = await resolveCurrentUser();
+  return createLakebasePool(
+    pinnedPoolConfig({ endpointPath, host, database, user: email, target: { profile, host: env.DATABRICKS_HOST } }) as never,
+  );
 }
 
 /**
