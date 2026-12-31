@@ -128,11 +128,11 @@
     "@databricks/sdk-core": "0.51.0",
     "adm-zip": "^0.6.1",
     "find-java-home": "^2.0.0",
+    "libsodium-wrappers": "^0.9.0",
     "octokit": "^4.0.0",
     "pg": "^8.20.0",
     "tar": "^7.5.23",
-    "tree-kill": "^1.2.2",
-    "tweetsodium": "^0.0.5"
+    "tree-kill": "^1.2.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
