@@ -83,8 +83,8 @@ describe("deployTestCaptureRoot", () => {
     deployClientProject(target, "demoapp", { templatesDir: TEMPLATES });
     deployTestCaptureRoot(target, { templatesDir: TEMPLATES });
 
-    // client/vite.config.ts wires setupFiles + the consort vitest reporter.
-    const vite = read(target, "client/vite.config.ts");
+    // client/vitest.config.ts (kit-owned) wires setupFiles + the consort vitest reporter.
+    const vite = read(target, "client/vitest.config.ts");
     expect(vite).toMatch(/setupFiles:\s*"\.\/tests\/setup\.ts"/);
     expect(vite).toMatch(/consort-vitest-reporter\.ts/);
     // setup.ts reaches two dirs up to the root consort-capture.

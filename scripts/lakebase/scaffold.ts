@@ -37,7 +37,11 @@
 //    - common/tests/e2e/conftest.py               (e2e readiness)
 //    - python/tests/conftest.py                   (pytest per-test reporter)
 //    - python/app/consort_capture.py              (backend STORED/RETRIEVED row capture + feature/story stamp)
-//    - client/consort-vitest-reporter.ts          (Vitest per-test reporter)
+//    - client/consort-vitest-reporter.ts          (Vitest per-test reporter; prints the backend diagnostics on failure)
+//    - client/vitest.config.ts                    (the Vitest test settings; Vitest reads it before vite.config.ts)
+//    - client/vitest.globalSetup.ts               (boots the real backend; keeps its output for the diagnostics)
+//    - client/tests/setup.ts                      (fetch shim; records each /api call for the diagnostics)
+//    - client/consort-backend-diagnostics.ts      (the failed suite's /api + backend-log report)
 //    - client/tests/e2e/consort-fixtures.ts       (Playwright X-Consort-Test-Id header fixture)
 //
 //  If you add a NEW member of this family (or any other kit-owned file), add it HERE (the list above)
@@ -534,7 +538,7 @@ export async function deployVscodeSettings(targetDir: string, opts?: ScaffoldOpt
 /**
  * The per-test capture modules that live at the PROJECT ROOT. They are a pair:
  * `consort-test-reporter.ts` imports `./consort-capture`, and the client's test
- * surface reaches up to them from `client/` — `client/vite.config.ts` wires
+ * surface reaches up to them from `client/` — `client/vitest.config.ts` wires
  * `setupFiles: "./tests/setup.ts"` + `reporters: […, "./consort-vitest-reporter.ts"]`,
  * both of which `import … from "../../consort-capture"` / `"../consort-capture"`,
  * and `client/playwright.config.ts` (and the Node-backend root `playwright.config.ts`)
