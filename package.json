@@ -124,7 +124,7 @@
   },
   "dependencies": {
     "@databricks/lakebase": "^0.7.2",
-    "@databricks/sdk-auth": "0.51.0",
+    "@databricks/sdk-auth": "0.56.1",
     "@databricks/sdk-core": "0.51.0",
     "adm-zip": "^0.6.1",
     "find-java-home": "^2.0.0",
