@@ -129,6 +129,31 @@ describe("listRemoteBranches", () => {
     expect(remotes.find((b) => b.name === "feature/y")?.tracking).toBe(
       "origin/feature/y"
     );
+    // The clone has refs/remotes/origin/HEAD, which %(refname:short) prints
+    // as plain "origin"; it must not come back as a branch.
+    expect(names).not.toContain("origin");
+    expect(names).not.toContain("HEAD");
+  });
+
+  it("never lists the remote's HEAD, even when git shortens it to the bare remote name", async () => {
+    const remoteBare = mkTmp();
+    await exec("git init --bare -b main", { cwd: remoteBare });
+    const seed = mkTmp();
+    await gitInit(seed);
+    await configIdentity(seed);
+    await commitFile(seed, "a.txt", "a", "seed");
+    await exec(`git remote add origin "${remoteBare}"`, { cwd: seed });
+    await exec("git push origin main main:demo-x main:fix-HEAD-parsing", { cwd: seed });
+
+    const local = mkTmp();
+    await exec(`git clone "${remoteBare}" "${local}"`, { cwd: os.tmpdir() });
+    // Precondition: git really does shorten origin/HEAD to "origin" here.
+    const short = await exec(`git branch -r --format="%(refname:short)"`, { cwd: local });
+    expect(short.split("\n")).toContain("origin");
+
+    const remotes = await listRemoteBranches({ cwd: local });
+    expect(remotes.map((b) => b.name).sort()).toEqual(["demo-x", "fix-HEAD-parsing"]);
+    expect(remotes.find((b) => b.name === "demo-x")?.tracking).toBe("origin/demo-x");
   });
 });
 
