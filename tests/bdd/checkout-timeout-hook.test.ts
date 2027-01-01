@@ -40,11 +40,13 @@ function checkoutWithTimeout(args: string[], timeout: number): unknown {
 
 describe("checkoutLandedDespiteTimeout", () => {
   it("true when the timeout fired in a slow post-checkout hook after HEAD moved", () => {
-    slowHook(5);
-    const err = checkoutWithTimeout(["checkout", "-b", "feature-x"], 1_000);
+    // The timeout leaves the checkout itself room to move HEAD on a loaded machine (1 s did not, with
+    // build lanes running beside the suite); only the hook outlasts it.
+    slowHook(30);
+    const err = checkoutWithTimeout(["checkout", "-b", "feature-x"], 5_000);
     expect((err as { code?: string }).code).toBe("ETIMEDOUT");
     expect(checkoutLandedDespiteTimeout(err, repo, "feature-x")).toBe(true);
-  });
+  }, 20_000);
 
   it("false for a timeout when HEAD is not on the target branch", () => {
     expect(checkoutLandedDespiteTimeout({ code: "ETIMEDOUT" }, repo, "feature-x")).toBe(false);
