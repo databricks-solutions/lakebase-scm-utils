@@ -2,6 +2,18 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.28 - 2027-01-01
+
+### Fixed
+
+- **The doctor's Node.js floor is the package's own `engines.node` (22).** 0.3.27 required Node 22 but the
+  doctor still checked for 20, so a Node 20 machine passed the doctor and then ran a substrate that refuses
+  it. The doctor now reads its floor from `engines.node`, and its hints name the same version.
+- **`lakebase-scm-merge` reads `git status` paths intact.** Reconciling a conflicting PR trimmed the first
+  status line's leading space and cut the first character off its path (`.consort/x` read as `consort/x`),
+  so run state under `.consort/` read as outside it and the promotion refused. Each line's path is now read
+  by its status prefix, including a rename's new path.
+
 ## 0.3.27 - 2026-12-31
 
 ### Breaking
