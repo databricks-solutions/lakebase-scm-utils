@@ -57,7 +57,8 @@ application-local.properties
 # The per-test capture sidecars: the live per-test status ledger (test-run.jsonl, appended by the
 # scaffolded pytest/Playwright/Vitest reporters), the DB-interaction log (test-interactions.jsonl,
 # appended by the app capture middleware keyed on X-Consort-Test-Id), and the per-test table-state
-# snapshots (table-snapshots.jsonl, appended by consort-capture during Vitest/Playwright runs). All
+# snapshots (table-snapshots.jsonl, appended by consort-capture during Vitest/Playwright runs), and the
+# performance measurements (measurements.jsonl, appended by the pytest reporter from record_property). All
 # are per-run test telemetry the dashboard reads ONLY from the working tree (readFileSync, never git),
 # and they grow unbounded across a multi-feature drive. A committed one eventually exceeds GitHub's
 # 100MB file limit and gets the prepare-pr push declined. Ignore them like the other capture logs so
@@ -65,6 +66,7 @@ application-local.properties
 .consort/test-run.jsonl
 .consort/test-interactions.jsonl
 .consort/table-snapshots.jsonl
+.consort/measurements.jsonl
 # Lane run state: each lane's mirrored timeline (.consort/lanes/<feature>/, megabytes of agent-log and
 # turns) and the lane record the dashboard reads (.consort/parallel/lanes.json). Per working tree and
 # rewritten as lanes run, so never committed (a broad `git add .consort` would otherwise sweep them in).

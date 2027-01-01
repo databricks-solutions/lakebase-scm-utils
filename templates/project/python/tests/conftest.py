@@ -178,6 +178,56 @@ def _consort_emit_test_run(test_id, status, item):
         return None
 
 
+# A performance target (a latency, a throughput, a size) is measured and reported, never a pass/fail bar
+# in the suite: the bar measures the machine and the network as much as the app, so it fails on a loaded
+# runner or a remote database with the app unchanged. A test times the work, asserts only correctness,
+# and records the measurement with pytest's built-in `record_property`:
+#     record_property("consort_measure", {"metric": "change status", "stat": "median", "value": 212.4,
+#                                         "unit": "ms", "target": 500})
+# The reporter appends each one to `.consort/measurements.jsonl` (the kit reports them against their
+# targets at the deploy gate) and the session summary prints one line per measurement (so CI logs show it).
+_CONSORT_MEASUREMENTS = []
+
+
+def _consort_record_measurements(item):
+    """Collect the test's ``consort_measure`` properties into ``.consort/measurements.jsonl``. Best-effort
+    with a scoped except, like the other reporter writes: a reporter write never breaks the suite."""
+    try:
+        import json
+        from datetime import datetime, timezone
+        from pathlib import Path
+
+        found = [v for (k, v) in getattr(item, "user_properties", []) if k == "consort_measure"]
+        if not found:
+            return
+        out = Path(__file__).resolve().parent.parent / ".consort"
+        out.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).isoformat()
+        lines = []
+        for v in found:
+            m = v if isinstance(v, dict) else json.loads(v)
+            entry = {"ts": ts, "test": item.nodeid, "test_id": _consort_testid(item)}
+            entry.update({k: m.get(k) for k in ("metric", "stat", "value", "unit", "target")})
+            _CONSORT_MEASUREMENTS.append(entry)
+            lines.append(json.dumps(entry))
+        with open(out / "measurements.jsonl", "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    except (OSError, ValueError, TypeError, AttributeError):
+        return
+
+
+def pytest_terminal_summary(terminalreporter):
+    """One line per measurement this session recorded, against its target."""
+    for m in _CONSORT_MEASUREMENTS:
+        value, target, unit = m.get("value"), m.get("target"), m.get("unit") or ""
+        numeric = isinstance(value, (int, float)) and isinstance(target, (int, float))
+        verdict = ("within target" if value <= target else "OVER target") if numeric else "no target"
+        stat = f"{m.get('stat')} " if m.get("stat") else ""
+        terminalreporter.write_line(
+            f"consort measure: {m.get('test')} {m.get('metric')}: {stat}{value}{unit} (target {target}{unit}, {verdict})"
+        )
+
+
 _CONSORT_OWNER_INDEX = {}  # consort_dir -> {test id: [(feature, story, ac, scenario_file)]}
 
 
@@ -428,6 +478,7 @@ def pytest_runtest_makereport(item, call):
     real report unchanged so pytest's own reporting is untouched."""
     report = yield
     if report.when == "call":
+        _consort_record_measurements(item)
         test_id = _consort_testid(item)
         if test_id:
             status = "green" if report.passed else "red" if report.failed else "skipped"

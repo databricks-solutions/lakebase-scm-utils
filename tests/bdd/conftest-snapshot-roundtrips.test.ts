@@ -5,82 +5,15 @@
 // once), and the test-lists are read once per session, not per test.
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
-
-const hasPython = spawnSync("python3", ["--version"]).status === 0;
-const TEMPLATE = join(__dirname, "..", "..", "templates", "project", "python", "tests", "conftest.py");
+import { rmSync } from "node:fs";
+import { conftestHarness, hasPython, runHarness } from "../support/python-conftest-harness";
 
 let root: string;
-
-function w(rel: string, body: string): void {
-  const p = join(root, rel);
-  mkdirSync(join(p, ".."), { recursive: true });
-  writeFileSync(p, body);
-}
-
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "conftest-snap-"));
+  root = conftestHarness("conftest-snap-");
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-function setup(): void {
-  mkdirSync(join(root, "tests"), { recursive: true });
-  copyFileSync(TEMPLATE, join(root, "tests", "conftest.py"));
-  w("stubs/pytest.py", [
-    "def fixture(*a, **k):",
-    "    if a and callable(a[0]): return a[0]",
-    "    return lambda f: f",
-    "def hookimpl(*a, **k):",
-    "    return lambda f: f",
-    "class _M:",
-    "    def __getattr__(self, n): return lambda *a, **k: None",
-    "mark = _M()",
-  ].join("\n"));
-  w("stubs/fastapi/__init__.py", "");
-  w("stubs/fastapi/testclient.py", "class TestClient:\n    def __init__(self, app): self.headers = {}\n");
-  w("stubs/sqlalchemy/__init__.py", "def text(s): return s\n");
-  w("stubs/sqlalchemy/exc.py", "class SQLAlchemyError(Exception): pass\n");
-  w("stubs/sqlalchemy/engine.py", "def make_url(u): return u\n");
-  w("stubs/app/__init__.py", "");
-  w("stubs/app/main.py", "app = object()\n");
-  w("stubs/app/database.py", [
-    "import json, re",
-    "from sqlalchemy.exc import SQLAlchemyError",
-    "STATE = {'tables': ['actions', 'people'], 'calls': []}",
-    "class _R:",
-    "    def __init__(self, rows): self._rows = rows",
-    "    def __iter__(self): return iter(self._rows)",
-    "    def all(self): return list(self._rows)",
-    "class _Conn:",
-    "    def __enter__(self): return self",
-    "    def __exit__(self, *a): return False",
-    "    def rollback(self): STATE['calls'].append('rollback')",
-    "    def execute(self, stmt):",
-    "        STATE['calls'].append(stmt)",
-    "        if stmt.startswith('select tablename'):",
-    "            return _R([(t,) for t in STATE['tables']])",
-    "        names = re.findall(r\"SELECT '([A-Za-z_][A-Za-z0-9_]*)' AS t\", stmt)",
-    "        if any(n not in STATE['tables'] for n in names): raise SQLAlchemyError('relation does not exist')",
-    "        return _R([(n, json.dumps([{'id': 1, 'table': n}]), 1) for n in names])",
-    "class _Engine:",
-    "    def connect(self): return _Conn()",
-    "engine = _Engine()",
-    "SessionLocal = None",
-  ].join("\n"));
-  w(".consort/features/F1/stories/S1/test-list-per-story.json",
-    JSON.stringify({ feature_id: "F1", story_id: "S1", items: [{ id: "T1", ac_id: "AC1" }] }));
-}
-
-function run(driver: string): Record<string, unknown> {
-  w("driver.py", driver);
-  const out = execFileSync("python3", ["-I", "-c",
-    `import sys; sys.path[:0] = [${JSON.stringify(join(root, "stubs"))}, ${JSON.stringify(join(root, "tests"))}]; exec(open(${JSON.stringify(join(root, "driver.py"))}).read())`,
-  ], { encoding: "utf8" });
-  return JSON.parse(out.trim().split("\n").pop()!);
-}
+const run = (driver: string) => runHarness(root, driver);
 
 const HARNESS = [
   "import json, glob as _g",
@@ -102,8 +35,6 @@ const HARNESS = [
 ].join("\n");
 
 describe.skipIf(!hasPython)("python conftest: per-test snapshot is one round trip", () => {
-  beforeEach(setup);
-
   it("first test lists tables + snapshots (2 calls); every later test is ONE statement", () => {
     const r = run(`${HARNESS}
 first = snap('T1'); second = snap('T1'); third = snap('T1')
