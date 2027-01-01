@@ -4,6 +4,14 @@ All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented
 
 ## 0.3.28 - 2027-01-01
 
+### Added
+
+- **Performance targets are measured and reported, not asserted.** A test records a measurement with
+  pytest's built-in `record_property("consort_measure", {"metric", "stat", "value", "unit", "target"})`.
+  The reporter conftest appends it to `.consort/measurements.jsonl` (Consort reports each one against its
+  target at the deploy gate), and the session summary prints one line per measurement, within or over its
+  target, so a CI log shows it. `measurements.jsonl` is ignored like the other per-test capture files.
+
 ### Fixed
 
 - **The doctor's Node.js floor is the package's own `engines.node` (22).** 0.3.27 required Node 22 but the
