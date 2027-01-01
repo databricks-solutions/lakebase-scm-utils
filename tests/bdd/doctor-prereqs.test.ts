@@ -28,7 +28,7 @@ function fakeRunner(versions: Record<string, string>): VersionRunner {
 describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
   it("reports ok for every prerequisite when all satisfy the version floor", async () => {
     const run = fakeRunner({
-      node: "v20.11.0",
+      node: "v22.12.0",
       npm: "10.2.4",
       python3: "Python 3.11.7",
       java: 'openjdk version "17.0.9" 2023-10-17',
@@ -50,7 +50,7 @@ describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
 
   it("warns (not fails) when a tool is present but below the version floor", async () => {
     const run = fakeRunner({
-      node: "v18.19.0", // below 20
+      node: "v20.19.0", // below the >=22 floor in package.json engines
       npm: "9.6.7",
       python3: "Python 3.9.6", // major 3 is met but minor 9 is below the 3.10 floor
       java: 'openjdk version "11.0.21"', // below 17
@@ -60,7 +60,8 @@ describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
     const byName = Object.fromEntries(results.map((r) => [r.name, r]));
 
     expect(byName.node.status).toBe("warn");
-    expect(byName.node.message).toContain("20+");
+    // The floor is the package's own engines.node (one source), not a copy in the doctor.
+    expect(byName.node.message).toContain("22+");
     expect(byName.node.hint).toBeTruthy();
 
     // Python 3.9.6 is below the documented 3.10 floor. Before the minMinor gate this
@@ -77,7 +78,7 @@ describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
 
   it("enforces the Python 3.10 MINOR floor at the boundary (3.9 warns, 3.10 ok)", async () => {
     const ok = ["node", "npm", "jdk", "gh"];
-    const base = { node: "v20.11.0", npm: "10.2.4", java: 'openjdk version "17.0.9"', gh: "gh version 2.40.1" };
+    const base = { node: "v22.12.0", npm: "10.2.4", java: 'openjdk version "17.0.9"', gh: "gh version 2.40.1" };
 
     // Exactly at the floor: 3.10.0 is ok.
     const at = await checkPrerequisites(fakeRunner({ ...base, python3: "Python 3.10.0" }));
@@ -95,7 +96,7 @@ describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
 
   it("fails with a fix hint when a required tool is missing from PATH", async () => {
     // Only node present; python3/java/gh/npm absent.
-    const run = fakeRunner({ node: "v20.11.0" });
+    const run = fakeRunner({ node: "v22.12.0" });
     const results = await checkPrerequisites(run);
     const byName = Object.fromEntries(results.map((r) => [r.name, r]));
 
@@ -131,7 +132,7 @@ describe("checkPrerequisites (cold-start Node/Python/JDK/gh/npm)", () => {
     // jdk OK on ANY JDK. A present-but-unreadable version for a floored tool must
     // fail closed (warn), never pass silently.
     const run = fakeRunner({
-      node: "v20.11.0",
+      node: "v22.12.0",
       npm: "10.2.4",
       python3: "Python 3.11.7",
       java: "", // present but empty output (the exec-drops-stderr symptom)

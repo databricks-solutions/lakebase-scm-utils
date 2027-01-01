@@ -14,7 +14,7 @@ npm test
 npm run build
 ```
 
-- **Node 20+** is required.
+- **Node 22+** is required (`package.json#engines`).
 - `npm test` runs the Vitest suite. Tests that need a live Lakebase workspace are skipped
   unless the live-test environment is configured; the default run exercises the pure and
   local-git surface.

@@ -79,3 +79,22 @@ describe("reconcilePromoteRunState", () => {
     expect(ScmMergeError).toBeTruthy();
   });
 });
+
+import { porcelainPaths } from "../../scripts/lakebase/scm-merge.js";
+
+describe("porcelainPaths", () => {
+  // Live (a Consort sprint): the status output was trimmed as a whole, the first line's leading space went,
+  // and a fixed slice(3) read ` M .consort/selection-log.md` as `consort/selection-log.md`, outside
+  // `.consort/`, so the promotion refused over run state.
+  it("reads a first line that lost its leading space, and every other shape", () => {
+    expect(porcelainPaths("M .consort/selection-log.md\n M .consort/next.json\n?? .consort/escalations/\nM  app/main.py\nMM README.md\nR  a.txt -> b.txt")).toEqual([
+      ".consort/selection-log.md",
+      ".consort/next.json",
+      ".consort/escalations/",
+      "app/main.py",
+      "README.md",
+      "b.txt",
+    ]);
+    expect(porcelainPaths("")).toEqual([]);
+  });
+});

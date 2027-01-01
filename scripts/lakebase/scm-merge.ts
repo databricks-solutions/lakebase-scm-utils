@@ -282,6 +282,18 @@ const PROMOTE_RUNSTATE_CONFLICT = /(^|\/)\.consort\/(features\/[^/]+\/)?pipeline
  *   - a clean merge (no conflict) is a no-op (reconciled:false).
  * Only call this when the PR is actually CONFLICTING – a clean promote needs no merge commit.
  */
+/** The paths in `git status --porcelain` output. Each line is `XY <path>` (a rename `XY <old> -> <new>`),
+ *  and an output trimmed as a whole loses the FIRST line's leading status space (` M .consort/x` becomes
+ *  `M .consort/x`), so a fixed `slice(3)` cut the path's first character (`consort/x`), which then read as
+ *  outside `.consort/` and refused a promotion over run state (live: a kit's selection-log.md). */
+export function porcelainPaths(output: string): string[] {
+  return output
+    .split("\n")
+    .map((l) => /^[ MADRCUT?!]{1,2} +(.+)$/.exec(l.replace(/\s+$/, ""))?.[1] ?? "")
+    .map((p) => (p.includes(" -> ") ? p.split(" -> ").pop()! : p))
+    .filter(Boolean);
+}
+
 export async function reconcilePromoteRunState(
   projectDir: string,
   baseBranch: string,
@@ -289,7 +301,7 @@ export async function reconcilePromoteRunState(
   const o = { cwd: projectDir, timeout: 30_000 };
   // Working tree must be clean to merge. Checkpoint run-state (.consort/) if that's all that's dirty;
   // refuse on anything else so we never auto-commit app code during a promotion.
-  const dirty = (await exec("git status --porcelain", o).catch(() => "")).split("\n").map((l) => l.slice(3).trim()).filter(Boolean);
+  const dirty = porcelainPaths(await exec("git status --porcelain", o).catch(() => ""));
   const nonRunStateDirty = dirty.filter((p) => !p.startsWith(".consort/"));
   if (nonRunStateDirty.length > 0) {
     throw new ScmMergeError(
