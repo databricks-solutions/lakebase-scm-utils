@@ -57,3 +57,28 @@ print(json.dumps({'ok': True}))`);
     expect(r.ok).toBe(true);
   });
 });
+
+describe.skipIf(!hasPython)("python conftest: the per-test table snapshot is skipped when the run turns recording off", () => {
+  // A deploy or CI re-check nobody replays: the snapshot is one database round trip per test.
+  const driver = (capture: string) => `${HARNESS}
+import os
+os.environ["CONSORT_TEST_CAPTURE"] = "${capture}"
+calls = []
+conftest._consort_capture_tables = lambda *a, **k: calls.append(a[0])
+conftest._consort_emit_test_run = lambda *a, **k: "t"
+class Marked(Item):
+    def iter_markers(self, name): return iter([type("M", (), {"args": ("T1",)})()] if name == "testid" else [])
+class Report:
+    when = "call"; passed = True; failed = False
+gen = conftest.pytest_runtest_makereport(Marked('tests/test_a.py::t', []), None)
+next(gen)
+try:
+    gen.send(Report())
+except StopIteration:
+    pass
+print(json.dumps({'calls': calls}))`;
+  it("off: no snapshot; on: the snapshot runs", () => {
+    expect(runHarness(root, driver("off")).calls).toEqual([]);
+    expect(runHarness(root, driver("on")).calls).toEqual(["T1"]);
+  });
+});

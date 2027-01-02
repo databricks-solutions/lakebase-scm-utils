@@ -188,6 +188,17 @@ elif [ -f "$REPO_ROOT/requirements.txt" ] || [ -f "$REPO_ROOT/pyproject.toml" ];
       set -e
       [ "$rc" -eq 5 ] && rc=0
       exit "$rc"
+    elif [ "${SFTDD_SKIP_MIGRATION_TESTS:-}" = "1" ]; then
+      # A re-check whose changes touch no migration and no migration test (the caller decides): the slow
+      # downgrade/upgrade round trips are left to CI, which runs them on the result.
+      echo "Skipping migration-marked tests (SFTDD_SKIP_MIGRATION_TESTS=1): nothing migration-related changed."
+      set +e
+      # shellcheck disable=SC2086
+      uv run --extra dev pytest $pytest_targets -m "not migration"
+      rc=$?
+      set -e
+      [ "$rc" -eq 5 ] && rc=0
+      [ "$rc" -eq 0 ] || exit "$rc"
     else
       # shellcheck disable=SC2086
       uv run --extra dev pytest $pytest_targets
