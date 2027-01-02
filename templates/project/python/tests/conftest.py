@@ -486,5 +486,10 @@ def pytest_runtest_makereport(item, call):
             # visible at the exact scrub tick the test greens (not one event later – the snapshot used
             # to be written microseconds after the green event, so `snapshot.ts <= atTs` hid it a tick).
             ts = _consort_emit_test_run(test_id, status, item)
-            _consort_capture_tables(test_id, item, ts)
+            # The per-test table snapshot is one database round trip per test: skipped when the run turns the
+            # recording off (CONSORT_TEST_CAPTURE=off, a deploy or CI re-check nobody replays).
+            import os
+
+            if os.environ.get("CONSORT_TEST_CAPTURE", "").strip().lower() != "off":
+                _consort_capture_tables(test_id, item, ts)
     return report

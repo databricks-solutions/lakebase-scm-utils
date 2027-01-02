@@ -96,7 +96,11 @@ def _flush(path: str, test_id: str, buf: list[dict[str, Any]], feature_id: str |
 
 
 def install(app: Any, engine: Engine, base: type[DeclarativeBase]) -> None:
-    """Wire the middleware + SQLAlchemy events. No-op unless a `.consort/` dir is present."""
+    """Wire the middleware + SQLAlchemy events. No-op unless a `.consort/` dir is present, and when the run
+    turns the per-test recording off (CONSORT_TEST_CAPTURE=off: a deploy or CI re-check, where nobody
+    replays it and the writes cost time on every request)."""
+    if os.environ.get("CONSORT_TEST_CAPTURE", "").strip().lower() == "off":
+        return
     project_root = os.path.join(os.path.dirname(__file__), os.pardir)
     consort_dir = os.path.join(project_root, ".consort")
     if not os.path.isdir(consort_dir):

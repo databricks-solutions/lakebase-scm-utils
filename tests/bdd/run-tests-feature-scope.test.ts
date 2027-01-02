@@ -133,3 +133,22 @@ describe("run-tests.sh SFTDD_SCOPE_FILES (feature-scoped story deploy verify)", 
     expect(pytestLine(out)).toBe("UV run --extra dev pytest tests/test_f5_priority.py");
   });
 });
+
+describe("run-tests.sh SFTDD_SKIP_MIGRATION_TESTS (a re-check that changed nothing migration-related)", () => {
+  // Live: each re-check of a failed CI run repeated the migration round-trip tests (real downgrade/upgrade
+  // against a remote database) though nothing migration-related had changed; CI runs them on the result.
+  it("the pytest pass deselects migration-marked tests, and the client suites still run", () => {
+    const root = scaffold();
+    const { ok, out } = run(root, { SFTDD_SKIP_MIGRATION_TESTS: "1", SFTDD_SCOPE_FILES: "tests/test_f5_priority.py client/tests/components/Priority.test.tsx" });
+    expect(ok, out).toBe(true);
+    expect(out).toMatch(/Skipping migration-marked tests/);
+    expect(pytestLine(out)).toBe('UV run --extra dev pytest tests/test_f5_priority.py -m not migration');
+    expect(out).toMatch(/^VITEST_ARGS tests\/components\/Priority\.test\.tsx$/m);
+  });
+
+  it("unset: migration tests run as before", () => {
+    const root = scaffold();
+    const { out } = run(root, {});
+    expect(pytestLine(out)).toBe("UV run --extra dev pytest --ignore=tests/e2e");
+  });
+});
