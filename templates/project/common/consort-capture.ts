@@ -206,7 +206,9 @@ export function emitTableSnapshot(id: string, absFile: string, table: string, ro
  *  Shared by the Playwright (e2e) AND Vitest (component) paths – both drive the DB THROUGH the app.
  *  Best-effort + time-boxed: a missing route (prod app) or a slow/unreachable endpoint just skips it. */
 export async function captureTablesFromRoute(baseURL: string, id: string, absFile: string): Promise<void> {
-  if (!baseURL) return;
+  // A run that turns the per-test recording off (CONSORT_TEST_CAPTURE=off: a deploy or CI re-check nobody
+  // replays) takes no per-test table snapshot: each one is a round trip through the backend to the database.
+  if (!baseURL || process.env.CONSORT_TEST_CAPTURE?.trim().toLowerCase() === "off") return;
   try {
     // Time-box with Promise.race, NOT an AbortController signal: this runs in BOTH Node (Playwright /
     // pytest reporters) and jsdom (Vitest component afterEach), and a jsdom-realm AbortSignal is not an
