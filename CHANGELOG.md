@@ -2,6 +2,20 @@
 
 All notable changes to `@databricks-solutions/lakebase-scm-utils` are documented here.
 
+## 0.3.29 - 2027-01-02
+
+### Added
+
+- **The per-test recording can be turned off.** With `CONSORT_TEST_CAPTURE=off`, the reporter conftest skips
+  its per-test table snapshot (one database round trip per test), the app's request capture middleware is
+  not installed, and the client's per-test table capture makes no request. The per-test status and the
+  performance measurements are still recorded. Consort sets it on its deploy and CI re-checks, which are
+  never replayed test by test.
+- **`run-tests.sh` can skip migration tests and keep the client suites.** `SFTDD_SKIP_MIGRATION_TESTS=1`
+  runs the main pytest pass with `-m "not migration"` and goes on to the client suites (unlike the
+  `SFTDD_PYTEST_MARKER` two-pass, which exits before them). Consort sets it on a re-check of a failed CI
+  run when nothing migration-related changed since CI's run.
+
 ## 0.3.28 - 2027-01-01
 
 ### Added
